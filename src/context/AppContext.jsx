@@ -144,62 +144,62 @@ export const DEFAULT_USERS = [
 
 export const DEFAULT_WORKOUTS_MASCULINO = [
   // Treino A (Peitoral & Tríceps - Foco Empurrar) - 5 Exercícios
-  { id: 'ex_a1', split: 'A', name: 'Supino Reto com Barra', category: 'Peito', load: '20kg cada lado', reps: '4 séries de 10-12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/sqOw2Y6u9Xs', video_personalizado_url: '' },
-  { id: 'ex_a2', split: 'A', name: 'Supino Inclinado com Halteres', category: 'Peito', load: '16kg cada halter', reps: '4 séries de 10', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/Z1K3JaoK9dM', video_personalizado_url: '' },
-  { id: 'ex_a3', split: 'A', name: 'Crossover na Polia Média', category: 'Peito', load: '15kg cada lado', reps: '3 séries de 12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/l5MhN6l3s88', video_personalizado_url: '' },
-  { id: 'ex_a4', split: 'A', name: 'Tríceps na Polia com Corda', category: 'Tríceps', load: '20kg total', reps: '4 séries de 12-15', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/G6g1gG95wA0', video_personalizado_url: '' },
-  { id: 'ex_a5', split: 'A', name: 'Tríceps Testa com Halter', category: 'Tríceps', load: '10kg cada', reps: '3 séries de 12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/HlJ_nKpxJg8', video_personalizado_url: '' },
+  { id: 'ex_a1', split: 'A', name: 'Supino Reto com Barra', category: 'Peito', load: '20kg cada lado', reps: '4 séries de 10-12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/rT7DgCr-3pg', video_personalizado_url: '' },
+  { id: 'ex_a2', split: 'A', name: 'Supino Inclinado com Halteres', category: 'Peito', load: '16kg cada halter', reps: '4 séries de 10', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/8iPEnn-ltC8', video_personalizado_url: '' },
+  { id: 'ex_a3', split: 'A', name: 'Crossover na Polia Média', category: 'Peito', load: '15kg cada lado', reps: '3 séries de 12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/taI4XduLpTk', video_personalizado_url: '' },
+  { id: 'ex_a4', split: 'A', name: 'Tríceps na Polia com Corda', category: 'Tríceps', load: '20kg total', reps: '4 séries de 12-15', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/vB5OHsJ3EME', video_personalizado_url: '' },
+  { id: 'ex_a5', split: 'A', name: 'Tríceps Testa com Halter', category: 'Tríceps', load: '10kg cada', reps: '3 séries de 12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/vB5OHsJ3EME', video_personalizado_url: '' },
   
   // Treino B (Costas & Bíceps - Foco Puxar) - 5 Exercícios
-  { id: 'ex_b1', split: 'B', name: 'Puxada Alta na Polia (Pronada)', category: 'Costas', load: '45kg total', reps: '4 séries de 10-12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/H6x4yY9_u2w', video_personalizado_url: '' },
-  { id: 'ex_b2', split: 'B', name: 'Remada Curvada com Barra', category: 'Costas', load: '20kg cada lado', reps: '4 séries de 8-10', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/H5_p5r8K9H8', video_personalizado_url: '' },
-  { id: 'ex_b3', split: 'B', name: 'Remada Baixa com Triângulo', category: 'Costas', load: '40kg total', reps: '4 séries de 12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/H6x4yY9_u2w', video_personalizado_url: '' },
-  { id: 'ex_b4', split: 'B', name: 'Rosca Direta com Barra W', category: 'Bíceps', load: '10kg cada lado', reps: '3 séries de 10-12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/ly7TepL4pco', video_personalizado_url: '' },
-  { id: 'ex_b5', split: 'B', name: 'Rosca Martelo Alternada', category: 'Bíceps', load: '12kg cada halter', reps: '3 séries de 12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/HlJ_nKpxJg8', video_personalizado_url: '' },
+  { id: 'ex_b1', split: 'B', name: 'Puxada Alta na Polia (Pronada)', category: 'Costas', load: '45kg total', reps: '4 séries de 10-12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/CAwf7n6Luuc', video_personalizado_url: '' },
+  { id: 'ex_b2', split: 'B', name: 'Remada Curvada com Barra', category: 'Costas', load: '20kg cada lado', reps: '4 séries de 8-10', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/GZbfZ033f74', video_personalizado_url: '' },
+  { id: 'ex_b3', split: 'B', name: 'Remada Baixa com Triângulo', category: 'Costas', load: '40kg total', reps: '4 séries de 12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/GZbfZ033f74', video_personalizado_url: '' },
+  { id: 'ex_b4', split: 'B', name: 'Rosca Direta com Barra W', category: 'Bíceps', load: '10kg cada lado', reps: '3 séries de 10-12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/kwG2ipFRgfo', video_personalizado_url: '' },
+  { id: 'ex_b5', split: 'B', name: 'Rosca Martelo Alternada', category: 'Bíceps', load: '12kg cada halter', reps: '3 séries de 12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/kwG2ipFRgfo', video_personalizado_url: '' },
   
   // Treino C (Membros Inferiores / Pernas Completas) - 5 Exercícios
-  { id: 'ex_c1', split: 'C', name: 'Agachamento Livre com Barra', category: 'Pernas', load: '20kg cada lado', reps: '4 séries de 10-12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/Vn83S-A-9yU', video_personalizado_url: '' },
-  { id: 'ex_c2', split: 'C', name: 'Leg Press 45 Graus', category: 'Pernas', load: '140kg total', reps: '4 séries de 10-12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/vO-FwS1YhNA', video_personalizado_url: '' },
-  { id: 'ex_c3', split: 'C', name: 'Cadeira Extensora', category: 'Pernas', load: '40kg total', reps: '3 séries de 12-15', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/U3l0rV3D70w', video_personalizado_url: '' },
-  { id: 'ex_c4', split: 'C', name: 'Mesa Flexora (Posterior)', category: 'Pernas', load: '35kg total', reps: '4 séries de 12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/U3l0rV3D70w', video_personalizado_url: '' },
-  { id: 'ex_c5', split: 'C', name: 'Gêmeos / Panturrilha em Pé', category: 'Pernas', load: '50kg total', reps: '4 séries de 15-20', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/U3l0rV3D70w', video_personalizado_url: '' },
+  { id: 'ex_c1', split: 'C', name: 'Agachamento Livre com Barra', category: 'Pernas', load: '20kg cada lado', reps: '4 séries de 10-12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/ultWZbUMPL8', video_personalizado_url: '' },
+  { id: 'ex_c2', split: 'C', name: 'Leg Press 45 Graus', category: 'Pernas', load: '140kg total', reps: '4 séries de 10-12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/IZxyjW7MPJQ', video_personalizado_url: '' },
+  { id: 'ex_c3', split: 'C', name: 'Cadeira Extensora', category: 'Pernas', load: '40kg total', reps: '3 séries de 12-15', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/YyvSfVjQeL0', video_personalizado_url: '' },
+  { id: 'ex_c4', split: 'C', name: 'Mesa Flexora (Posterior)', category: 'Pernas', load: '35kg total', reps: '4 séries de 12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/1Tq3QdYUuHs', video_personalizado_url: '' },
+  { id: 'ex_c5', split: 'C', name: 'Gêmeos / Panturrilha em Pé', category: 'Pernas', load: '50kg total', reps: '4 séries de 15-20', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/gwLzBJYoWlI', video_personalizado_url: '' },
   
   // Treino D (Ombros, Trapézio & Abdômen) - 5 Exercícios
-  { id: 'ex_d1', split: 'D', name: 'Desenvolvimento com Halteres', category: 'Ombros', load: '14kg cada halter', reps: '4 séries de 10-12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/Z1K3JaoK9dM', video_personalizado_url: '' },
-  { id: 'ex_d2', split: 'D', name: 'Elevação Lateral com Halteres', category: 'Ombros', load: '8kg cada halter', reps: '4 séries de 12-15', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/l5MhN6l3s88', video_personalizado_url: '' },
-  { id: 'ex_d3', split: 'D', name: 'Crucifixo Invertido com Halteres', category: 'Ombros', load: '7kg cada halter', reps: '4 séries de 15', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/H5_p5r8K9H8', video_personalizado_url: '' },
+  { id: 'ex_d1', split: 'D', name: 'Desenvolvimento com Halteres', category: 'Ombros', load: '14kg cada halter', reps: '4 séries de 10-12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/qEwKCR5JCog', video_personalizado_url: '' },
+  { id: 'ex_d2', split: 'D', name: 'Elevação Lateral com Halteres', category: 'Ombros', load: '8kg cada halter', reps: '4 séries de 12-15', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/3VcKaXpzqRo', video_personalizado_url: '' },
+  { id: 'ex_d3', split: 'D', name: 'Crucifixo Invertido com Halteres', category: 'Ombros', load: '7kg cada halter', reps: '4 séries de 15', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/3VcKaXpzqRo', video_personalizado_url: '' },
   { id: 'ex_d4', split: 'D', name: 'Abdominal Supra no Solo', category: 'Abdômen / Core', load: 'Peso Corporal', reps: '4 séries de 20', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/0pkjOk0EiAk', video_personalizado_url: '' },
   { id: 'ex_d5', split: 'D', name: 'Prancha Frontal Isométrica', category: 'Abdômen / Core', load: 'Peso Corporal', reps: '4 séries de 45-60s', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/0pkjOk0EiAk', video_personalizado_url: '' },
   
   // Treino E (Glúteos, Funcional & Cardio) - 5 Exercícios
-  { id: 'ex_e1', split: 'E', name: 'Elevação Pélvica com Barra', category: 'Pernas', load: '30kg cada lado', reps: '4 séries de 12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/vO-FwS1YhNA', video_personalizado_url: '' },
-  { id: 'ex_e2', split: 'E', name: 'Passada / Afundo Caminhando', category: 'Pernas', load: '10kg cada halter', reps: '3 séries de 20 passos', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/6Tz_kO08_iM', video_personalizado_url: '' },
-  { id: 'ex_e3', split: 'E', name: 'Stiff com Halteres', category: 'Pernas', load: '16kg cada halter', reps: '4 séries de 10-12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/Vn83S-A-9yU', video_personalizado_url: '' },
+  { id: 'ex_e1', split: 'E', name: 'Elevação Pélvica com Barra', category: 'Pernas', load: '30kg cada lado', reps: '4 séries de 12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/xDmFkJxPzeM', video_personalizado_url: '' },
+  { id: 'ex_e2', split: 'E', name: 'Passada / Afundo Caminhando', category: 'Pernas', load: '10kg cada halter', reps: '3 séries de 20 passos', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/D7KaRcUTQeE', video_personalizado_url: '' },
+  { id: 'ex_e3', split: 'E', name: 'Stiff com Halteres', category: 'Pernas', load: '16kg cada halter', reps: '4 séries de 10-12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/JCXUYuzwNrM', video_personalizado_url: '' },
   { id: 'ex_e4', split: 'E', name: 'Burpee Completo com Salto', category: 'Cardio / Funcional', load: 'Peso Corporal', reps: '4 séries de 45s', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/0pkjOk0EiAk', video_personalizado_url: '' },
-  { id: 'ex_e5', split: 'E', name: 'Corrida Intervalada na Esteira', category: 'Cardio / Funcional', load: 'Velocidade 7/11 km/h', reps: '15-20 minutos', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/sqOw2Y6u9Xs', video_personalizado_url: '' }
+  { id: 'ex_e5', split: 'E', name: 'Corrida Intervalada na Esteira', category: 'Cardio / Funcional', load: 'Velocidade 7/11 km/h', reps: '15-20 minutos', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/0pkjOk0EiAk', video_personalizado_url: '' }
 ];
 
 export const DEFAULT_WORKOUTS_FEMININO = [
   // Treino A (Membros Inferiores - Foco Quadríceps & Panturrilhas) - 5 Exercícios
-  { id: 'ex_fa1', split: 'A', name: 'Agachamento Livre ou no Smith', category: 'Pernas', load: '10kg a 15kg cada lado', reps: '4 séries de 10-12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/Vn83S-A-9yU', video_personalizado_url: '' },
-  { id: 'ex_fa2', split: 'A', name: 'Leg Press 45° Pés Baixos', category: 'Pernas', load: '80kg a 100kg total', reps: '4 séries de 12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/vO-FwS1YhNA', video_personalizado_url: '' },
-  { id: 'ex_fa3', split: 'A', name: 'Cadeira Extensora com Isometria', category: 'Pernas', load: '25kg a 35kg total', reps: '4 séries de 12-15', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/U3l0rV3D70w', video_personalizado_url: '' },
-  { id: 'ex_fa4', split: 'A', name: 'Passada / Afundo com Halteres', category: 'Pernas', load: '6kg a 8kg cada halter', reps: '3 séries de 12-15 cada perna', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/6Tz_kO08_iM', video_personalizado_url: '' },
-  { id: 'ex_fa5', split: 'A', name: 'Panturrilha em Pé na Máquina', category: 'Pernas', load: '35kg total', reps: '4 séries de 15-20', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/U3l0rV3D70w', video_personalizado_url: '' },
+  { id: 'ex_fa1', split: 'A', name: 'Agachamento Livre ou no Smith', category: 'Pernas', load: '10kg a 15kg cada lado', reps: '4 séries de 10-12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/ultWZbUMPL8', video_personalizado_url: '' },
+  { id: 'ex_fa2', split: 'A', name: 'Leg Press 45° Pés Baixos', category: 'Pernas', load: '80kg a 100kg total', reps: '4 séries de 12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/IZxyjW7MPJQ', video_personalizado_url: '' },
+  { id: 'ex_fa3', split: 'A', name: 'Cadeira Extensora com Isometria', category: 'Pernas', load: '25kg a 35kg total', reps: '4 séries de 12-15', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/YyvSfVjQeL0', video_personalizado_url: '' },
+  { id: 'ex_fa4', split: 'A', name: 'Passada / Afundo com Halteres', category: 'Pernas', load: '6kg a 8kg cada halter', reps: '3 séries de 12-15 cada perna', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/D7KaRcUTQeE', video_personalizado_url: '' },
+  { id: 'ex_fa5', split: 'A', name: 'Panturrilha em Pé na Máquina', category: 'Pernas', load: '35kg total', reps: '4 séries de 15-20', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/gwLzBJYoWlI', video_personalizado_url: '' },
 
   // Treino B (Membros Superiores Delineados - Costas, Ombros & Tríceps) - 5 Exercícios
-  { id: 'ex_fb1', split: 'B', name: 'Puxada Alta com Pegada Neutra ou Aberta', category: 'Costas', load: '30kg total', reps: '4 séries de 12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/H6x4yY9_u2w', video_personalizado_url: '' },
-  { id: 'ex_fb2', split: 'B', name: 'Remada Baixa com Triângulo', category: 'Costas', load: '25kg total', reps: '4 séries de 12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/H6x4yY9_u2w', video_personalizado_url: '' },
-  { id: 'ex_fb3', split: 'B', name: 'Elevação Lateral com Halteres', category: 'Ombros', load: '4kg a 6kg cada halter', reps: '4 séries de 12-15', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/l5MhN6l3s88', video_personalizado_url: '' },
-  { id: 'ex_fb4', split: 'B', name: 'Desenvolvimento com Halteres', category: 'Ombros', load: '6kg a 8kg cada halter', reps: '3 séries de 12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/Z1K3JaoK9dM', video_personalizado_url: '' },
-  { id: 'ex_fb5', split: 'B', name: 'Tríceps na Polia com Corda', category: 'Tríceps', load: '15kg total', reps: '4 séries de 12-15', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/G6g1gG95wA0', video_personalizado_url: '' },
+  { id: 'ex_fb1', split: 'B', name: 'Puxada Alta com Pegada Neutra ou Aberta', category: 'Costas', load: '30kg total', reps: '4 séries de 12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/CAwf7n6Luuc', video_personalizado_url: '' },
+  { id: 'ex_fb2', split: 'B', name: 'Remada Baixa com Triângulo', category: 'Costas', load: '25kg total', reps: '4 séries de 12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/GZbfZ033f74', video_personalizado_url: '' },
+  { id: 'ex_fb3', split: 'B', name: 'Elevação Lateral com Halteres', category: 'Ombros', load: '4kg a 6kg cada halter', reps: '4 séries de 12-15', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/3VcKaXpzqRo', video_personalizado_url: '' },
+  { id: 'ex_fb4', split: 'B', name: 'Desenvolvimento com Halteres', category: 'Ombros', load: '6kg a 8kg cada halter', reps: '3 séries de 12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/qEwKCR5JCog', video_personalizado_url: '' },
+  { id: 'ex_fb5', split: 'B', name: 'Tríceps na Polia com Corda', category: 'Tríceps', load: '15kg total', reps: '4 séries de 12-15', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/vB5OHsJ3EME', video_personalizado_url: '' },
 
   // Treino C (Glúteos & Posterior de Coxa - Foco Bumbum e Posterior) - 5 Exercícios
-  { id: 'ex_fc1', split: 'C', name: 'Elevação Pélvica com Barra (2s Pico)', category: 'Glúteos', load: '20kg a 30kg cada lado', reps: '4 séries de 10-12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/vO-FwS1YhNA', video_personalizado_url: '' },
-  { id: 'ex_fc2', split: 'C', name: 'Stiff com Halteres ou Barra', category: 'Posterior / Glúteos', load: '10kg a 14kg cada halter', reps: '4 séries de 10-12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/Vn83S-A-9yU', video_personalizado_url: '' },
-  { id: 'ex_fc3', split: 'C', name: 'Mesa Flexora ou Cadeira Flexora', category: 'Posterior', load: '25kg a 35kg total', reps: '4 séries de 12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/U3l0rV3D70w', video_personalizado_url: '' },
-  { id: 'ex_fc4', split: 'C', name: 'Glúteo na Polia / Coice com Caneleira', category: 'Glúteos', load: '15kg a 20kg', reps: '4 séries de 12-15 cada perna', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/vO-FwS1YhNA', video_personalizado_url: '' },
-  { id: 'ex_fc5', split: 'C', name: 'Cadeira Abdutora Tronco Inclinado', category: 'Glúteos', load: '35kg a 45kg', reps: '4 séries de 15-20', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/U3l0rV3D70w', video_personalizado_url: '' },
+  { id: 'ex_fc1', split: 'C', name: 'Elevação Pélvica com Barra (2s Pico)', category: 'Glúteos', load: '20kg a 30kg cada lado', reps: '4 séries de 10-12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/xDmFkJxPzeM', video_personalizado_url: '' },
+  { id: 'ex_fc2', split: 'C', name: 'Stiff com Halteres ou Barra', category: 'Posterior / Glúteos', load: '10kg a 14kg cada halter', reps: '4 séries de 10-12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/JCXUYuzwNrM', video_personalizado_url: '' },
+  { id: 'ex_fc3', split: 'C', name: 'Mesa Flexora ou Cadeira Flexora', category: 'Posterior', load: '25kg a 35kg total', reps: '4 séries de 12', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/1Tq3QdYUuHs', video_personalizado_url: '' },
+  { id: 'ex_fc4', split: 'C', name: 'Glúteo na Polia / Coice com Caneleira', category: 'Glúteos', load: '15kg a 20kg', reps: '4 séries de 12-15 cada perna', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/xDmFkJxPzeM', video_personalizado_url: '' },
+  { id: 'ex_fc5', split: 'C', name: 'Cadeira Abdutora Tronco Inclinado', category: 'Glúteos', load: '35kg a 45kg', reps: '4 séries de 15-20', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/xDmFkJxPzeM', video_personalizado_url: '' },
 
   // Treino D (Core, Abdômen Delineado & Cintura Fina) - 5 Exercícios
   { id: 'ex_fd1', split: 'D', name: 'Abdominal Supra com Pernas Elevadas', category: 'Abdômen / Core', load: 'Peso Corporal', reps: '4 séries de 20', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/0pkjOk0EiAk', video_personalizado_url: '' },
@@ -209,11 +209,11 @@ export const DEFAULT_WORKOUTS_FEMININO = [
   { id: 'ex_fd5', split: 'D', name: 'Vácuo Abdominal (Stomach Vacuum)', category: 'Abdômen / Cintura', load: 'Respiração / Core', reps: '3 séries de 30s retenção', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/0pkjOk0EiAk', video_personalizado_url: '' },
 
   // Treino E (Glúteo Metabólico, Funcional & Queima Calórica) - 5 Exercícios
-  { id: 'ex_fe1', split: 'E', name: 'Agachamento Búlgaro com Halteres', category: 'Glúteos / Pernas', load: '6kg a 8kg cada halter', reps: '3 séries de 10-12 cada perna', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/6Tz_kO08_iM', video_personalizado_url: '' },
-  { id: 'ex_fe2', split: 'E', name: 'Cadeira Abdutora Drop-set', category: 'Glúteos', load: '40kg / 25kg', reps: '4 séries de 12 + 12 reps', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/U3l0rV3D70w', video_personalizado_url: '' },
-  { id: 'ex_fe3', split: 'E', name: 'Elevação Pélvica Unilateral', category: 'Glúteos', load: 'Peso Corporal / Anilha 5kg', reps: '3 séries de 12 cada lado', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/vO-FwS1YhNA', video_personalizado_url: '' },
+  { id: 'ex_fe1', split: 'E', name: 'Agachamento Búlgaro com Halteres', category: 'Glúteos / Pernas', load: '6kg a 8kg cada halter', reps: '3 séries de 10-12 cada perna', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/D7KaRcUTQeE', video_personalizado_url: '' },
+  { id: 'ex_fe2', split: 'E', name: 'Cadeira Abdutora Drop-set', category: 'Glúteos', load: '40kg / 25kg', reps: '4 séries de 12 + 12 reps', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/xDmFkJxPzeM', video_personalizado_url: '' },
+  { id: 'ex_fe3', split: 'E', name: 'Elevação Pélvica Unilateral', category: 'Glúteos', load: 'Peso Corporal / Anilha 5kg', reps: '3 séries de 12 cada lado', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/xDmFkJxPzeM', video_personalizado_url: '' },
   { id: 'ex_fe4', split: 'E', name: 'Mountain Climbers / Alpinista', category: 'Cardio / Funcional', load: 'Peso Corporal', reps: '4 séries de 40s', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/0pkjOk0EiAk', video_personalizado_url: '' },
-  { id: 'ex_fe5', split: 'E', name: 'Caminhada Inclinada na Esteira / HIT', category: 'Cardio / Funcional', load: 'Inclinação 6-10%', reps: '20 minutos (vel 5.5-6.5 km/h)', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/sqOw2Y6u9Xs', video_personalizado_url: '' }
+  { id: 'ex_fe5', split: 'E', name: 'Caminhada Inclinada na Esteira / HIT', category: 'Cardio / Funcional', load: 'Inclinação 6-10%', reps: '20 minutos (vel 5.5-6.5 km/h)', status: 'pendente', video_oficial_url: 'https://www.youtube.com/embed/0pkjOk0EiAk', video_personalizado_url: '' }
 ];
 
 export const DEFAULT_WORKOUTS = DEFAULT_WORKOUTS_MASCULINO;
@@ -655,6 +655,8 @@ export const AppProvider = ({ children }) => {
           dia_vencimento: u.dados_pessoais?.dia_vencimento || '',
           statusVinculo: u.dados_pessoais?.statusVinculo || (u.role === 'aluno' ? 'aprovado' : undefined),
           primeiroAcesso: u.dados_pessoais?.primeiroAcesso !== undefined ? u.dados_pessoais.primeiroAcesso : (u.dados_pessoais?.password === '123'),
+          isTestAccount: Boolean(u.dados_pessoais?.isTestAccount),
+          sexoBiologico: u.dados_pessoais?.sexoBiologico || '',
           preCadastro: u.dados_pessoais?.preCadastro || false,
           solicitadoEm: u.dados_pessoais?.solicitadoEm || null,
           nomeProfessorVinculado: u.dados_pessoais?.nomeProfessorVinculado || '',

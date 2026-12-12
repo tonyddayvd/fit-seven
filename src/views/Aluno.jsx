@@ -44,10 +44,19 @@ import {
   Copy,
   Briefcase,
   ShieldCheck,
-  Sparkles
+  Sparkles,
+  ExternalLink
 } from 'lucide-react';
 import MedalComposer from '../components/MedalComposer';
-import { formatVideoEmbedUrl, getDefaultOfficialVideo } from '../utils/videoService';
+import { 
+  formatVideoEmbedUrl, 
+  getDefaultOfficialVideo, 
+  canEmbedVideoUrl, 
+  extractYouTubeId, 
+  getExternalWatchUrl, 
+  isDirectMediaVideo,
+  isEmptyPlaceholderExercise 
+} from '../utils/videoService';
 
 const InstagramIcon = ({ size = 16, color = "currentColor" }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -78,7 +87,7 @@ const INITIAL_WORKOUT_EXERCISES = [
     load: '30kg cada lado', 
     reps: '4 séries de 10', 
     status: 'pendente',
-    video_oficial_url: 'https://www.youtube.com/embed/sqOw2Y6u9Xs',
+    video_oficial_url: 'https://www.youtube.com/embed/rT7DgCr-3pg',
     video_personalizado_url: '' 
   },
   { 
@@ -88,7 +97,7 @@ const INITIAL_WORKOUT_EXERCISES = [
     load: '45kg total', 
     reps: '4 séries de 12', 
     status: 'pendente',
-    video_oficial_url: 'https://www.youtube.com/embed/H6x4yY9_u2w',
+    video_oficial_url: 'https://www.youtube.com/embed/CAwf7n6Luuc',
     video_personalizado_url: ''
   },
   { 
@@ -98,7 +107,7 @@ const INITIAL_WORKOUT_EXERCISES = [
     load: '20kg cada lado', 
     reps: '4 séries de 12', 
     status: 'pendente',
-    video_oficial_url: 'https://www.youtube.com/embed/Vn83S-A-9yU',
+    video_oficial_url: 'https://www.youtube.com/embed/ultWZbUMPL8',
     video_personalizado_url: ''
   },
   { 
@@ -108,7 +117,7 @@ const INITIAL_WORKOUT_EXERCISES = [
     load: '10kg cada lado', 
     reps: '3 séries de 12', 
     status: 'pendente',
-    video_oficial_url: 'https://www.youtube.com/embed/ly7TepL4pco',
+    video_oficial_url: 'https://www.youtube.com/embed/kwG2ipFRgfo',
     video_personalizado_url: ''
   }
 ];
@@ -177,8 +186,10 @@ const Aluno = () => {
   const [isUpdatingPhoto, setIsUpdatingPhoto] = useState(false);
   const [activePopupNotif, setActivePopupNotif] = useState(null);
 
-  // Primeiro Acesso & Troca Obrigatória de Senha
-  const [showFirstAccessModal, setShowFirstAccessModal] = useState(user?.primeiroAcesso === true || user?.password === '123');
+  // Primeiro Acesso & Troca Obrigatória de Senha (não dispara em contas de teste dedicadas)
+  const [showFirstAccessModal, setShowFirstAccessModal] = useState(
+    !user?.isTestAccount && (user?.primeiroAcesso === true || user?.password === '123')
+  );
   const [firstAccessPassword, setFirstAccessPassword] = useState('');
   const [firstAccessConfirm, setFirstAccessConfirm] = useState('');
   const [firstAccessError, setFirstAccessError] = useState('');
@@ -192,7 +203,7 @@ const Aluno = () => {
     const tourKey = `fitseven_welcome_tour_seen_${user.id}`;
     if (localStorage.getItem(tourKey)) return false;
     // Se ainda está pendente o primeiro acesso de senha, espera a senha ser definida
-    if (user?.primeiroAcesso === true || user?.password === '123') return false;
+    if (!user?.isTestAccount && (user?.primeiroAcesso === true || user?.password === '123')) return false;
     return true;
   });
   const [dontShowTourAgain, setDontShowTourAgain] = useState(false);
@@ -705,12 +716,115 @@ const Aluno = () => {
   const [activeVideoEx, setActiveVideoEx] = useState(null);
   const [tempCustomUrl, setTempCustomUrl] = useState('');
   const [videoSourceTab, setVideoSourceTab] = useState('professor'); // 'professor' (prioritário por padrão) ou 'aluno'
+  const [videoEmbedStatus, setVideoEmbedStatus] = useState('ready'); // 'ready' | 'fallback'
 
   // Estados do Assistente em Tempo Real (Ativado por Exercício)
   const [activeAssistantExId, setActiveAssistantExId] = useState(null); // armazena o id do exercício ativo
   const [assistantPhase, setAssistantPhase] = useState('preparacao'); // 'execucao' ou 'descanso'
   const [assistantTimer, setAssistantTimer] = useState(0);
   const [assistantRunning, setAssistantRunning] = useState(false);
+
+  // Estados da aba Contador / Temporizador de Treino e Descanso
+  const [counterMode, setCounterMode] = useState('descanso'); // 'descanso' (regressivo) | 'cronometro' (progressivo)
+  const [counterPresetSec, setCounterPresetSec] = useState(60);
+  const [counterSeconds, setCounterSeconds] = useState(60);
+  const [counterRunning, setCounterRunning] = useState(false);
+  const [counterVoiceAlert, setCounterVoiceAlert] = useState(true);
+  const [counterSetsDone, setCounterSetsDone] = useState(0);
+
+  // Validação leve de disponibilidade do vídeo ao abrir o modal (evita tela preta)
+  useEffect(() => {
+    if (!activeVideoEx) {
+      setVideoEmbedStatus('ready');
+      return;
+    }
+    const officialVideo = activeVideoEx.video_oficial_url || getDefaultOfficialVideo(activeVideoEx.name);
+    const customVideo = activeVideoEx.video_personalizado_url;
+    const rawUrl = videoSourceTab === 'professor' ? (officialVideo || customVideo) : (customVideo || officialVideo);
+    if (!rawUrl) {
+      setVideoEmbedStatus('ready');
+      return;
+    }
+    if (isDirectMediaVideo(rawUrl)) {
+      setVideoEmbedStatus('ready');
+      return;
+    }
+    if (!canEmbedVideoUrl(rawUrl)) {
+      setVideoEmbedStatus('fallback');
+      return;
+    }
+    const embedResolved = formatVideoEmbedUrl(rawUrl, activeVideoEx.name);
+    const ytId = extractYouTubeId(embedResolved);
+    if (!ytId) {
+      setVideoEmbedStatus('ready');
+      return;
+    }
+    let cancelled = false;
+    setVideoEmbedStatus('ready');
+    fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${ytId}&format=json`)
+      .then((res) => {
+        if (!cancelled && !res.ok) {
+          setVideoEmbedStatus('fallback');
+        }
+      })
+      .catch(() => {
+        // Se rede/CORS bloquear o oEmbed, mantém player + botão de fallback externo abaixo
+      });
+    return () => { cancelled = true; };
+  }, [activeVideoEx, videoSourceTab]);
+
+  // Motor do Contador / Temporizador da aba Contador
+  useEffect(() => {
+    if (!counterRunning) return;
+    const intervalId = setInterval(() => {
+      setCounterSeconds((prev) => {
+        if (counterMode === 'descanso') {
+          if (prev <= 1) {
+            setCounterRunning(false);
+            if (counterVoiceAlert) {
+              speakText('Tempo de descanso finalizado! Vamos para a próxima série.');
+            }
+            return 0;
+          }
+          return prev - 1;
+        }
+        return prev + 1;
+      });
+    }, 1000);
+    return () => clearInterval(intervalId);
+  }, [counterRunning, counterMode, counterVoiceAlert]);
+
+  const formatTimerMMSS = (totalSec) => {
+    const safe = Math.max(0, Number(totalSec) || 0);
+    const mins = Math.floor(safe / 60);
+    const secs = safe % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
+
+  const handleSelectCounterPreset = (sec) => {
+    setCounterRunning(false);
+    setCounterMode('descanso');
+    setCounterPresetSec(sec);
+    setCounterSeconds(sec);
+  };
+
+  const handleSwitchCounterMode = (mode) => {
+    setCounterRunning(false);
+    setCounterMode(mode);
+    setCounterSeconds(mode === 'descanso' ? counterPresetSec : 0);
+  };
+
+  const handleResetCounter = () => {
+    setCounterRunning(false);
+    setCounterSeconds(counterMode === 'descanso' ? counterPresetSec : 0);
+  };
+
+  const handleToggleCounterRun = () => {
+    if (!counterRunning && counterMode === 'descanso' && counterSeconds <= 0) {
+      setCounterSeconds(counterPresetSec);
+    }
+    setCounterRunning((prev) => !prev);
+  };
 
   // Estados da aba Medidas/Avaliação
   const [activeAccordion, setActiveAccordion] = useState('identificacao');
@@ -1621,7 +1735,9 @@ const Aluno = () => {
     setShowMedalModal(true);
   };
 
-  const exercisesForActiveSplit = exercises.filter(ex => (ex.split || 'A') === activeSplit);
+  // Filtra na exibição apenas registros claramente vazios/placeholder (ex: "Outro" sem prescrição), sem apagar dado real do banco
+  const validDisplayExercises = exercises.filter(ex => !isEmptyPlaceholderExercise(ex));
+  const exercisesForActiveSplit = validDisplayExercises.filter(ex => (ex.split || 'A') === activeSplit);
   const totalExercises = exercisesForActiveSplit.length;
   const processedExercises = exercisesForActiveSplit.filter(ex => ex.status !== 'pendente').length;
   const percentDone = totalExercises > 0 ? Math.round((processedExercises / totalExercises) * 100) : 0;
@@ -2514,12 +2630,12 @@ const Aluno = () => {
                           <div key={ex.id} style={{ ...styles.exerciseCard, ...(ex.status === 'concluido' ? styles.exConcluido : {}), ...(ex.status === 'pulado' ? styles.exPulado : {}), ...(isSplitFinished ? { opacity: 0.75, pointerEvents: 'none' } : {}) }} className="glass">
                             <div style={styles.exInfo}>
                               <div style={styles.nameVideoRow}>
-                                <span style={styles.exCat}>{ex.category.toUpperCase()}</span>
+                                <span style={styles.exCat}>{(ex.category || 'Geral').toUpperCase()}</span>
                                 <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                                   <button 
                                     onClick={() => {
                                       setReportModalEx(ex);
-                                      setReportText(`[Exercício: ${ex.name}]\n- Split: ${activeSplit}\n- Categoria: ${ex.category}\n- Meta: ${ex.reps}\n\nDescreva o problema aqui:\n`);
+                                      setReportText(`[Exercício: ${ex.name || 'Sem nome'}]\n- Split: ${activeSplit}\n- Categoria: ${ex.category || 'Geral'}\n- Meta: ${ex.reps || 'Não informada'}\n\nDescreva o problema aqui:\n`);
                                     }} 
                                     style={{ ...styles.videoLinkBtn, color: 'var(--status-danger)', borderColor: 'rgba(239, 68, 68, 0.2)', padding: '4px 6px', fontSize: '0.7rem' }}
                                     title="Reportar problema técnico"
@@ -2542,9 +2658,9 @@ const Aluno = () => {
                                   </button>
                                 </div>
                               </div>
-                              <h4 style={styles.exName}>{ex.name}</h4>
+                              <h4 style={styles.exName}>{ex.name || 'Exercício sem nome'}</h4>
                               <div style={styles.exMetaRow}>
-                                <span style={styles.exMetaItem}>Meta Prescrita: <strong>{ex.reps}</strong></span>
+                                <span style={styles.exMetaItem}>Meta Prescrita: <strong>{ex.reps || 'Conforme orientação'}</strong></span>
                                 <span style={styles.exMetaItem}>{exTypeInfo.type === 'cardio' ? 'Duração Alvo' : exTypeInfo.type === 'isometria' ? 'Tempo Alvo' : 'Cadência (3s/rep)'}: <strong>{dynamicTimeText}</strong></span>
                               </div>
 
@@ -4175,8 +4291,296 @@ const Aluno = () => {
               </div>
             )}
 
+            {/* 5. ABA CONTADOR / TEMPORIZADOR DE DESCANSO E TREINO */}
+            {activeTab === 'contador' && (() => {
+              const progressPct = counterMode === 'descanso' && counterPresetSec > 0
+                ? Math.min(100, Math.max(0, Math.round((counterSeconds / counterPresetSec) * 100)))
+                : 100;
+              const quickPresets = [
+                { label: '30s', sec: 30 },
+                { label: '45s', sec: 45 },
+                { label: '60s', sec: 60 },
+                { label: '90s', sec: 90 },
+                { label: '2 min', sec: 120 },
+                { label: '3 min', sec: 180 }
+              ];
+
+              return (
+                <div style={{ width: '100%', maxWidth: '540px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '16px' }} className="animate-fade-in">
+                  {/* Seletor de Modo */}
+                  <div style={{ display: 'flex', gap: '8px', background: 'var(--bg-secondary)', padding: '5px', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchCounterMode('descanso')}
+                      style={{
+                        flex: 1,
+                        padding: '10px 12px',
+                        borderRadius: '8px',
+                        border: 'none',
+                        cursor: 'pointer',
+                        fontWeight: '700',
+                        fontSize: '0.85rem',
+                        backgroundColor: counterMode === 'descanso' ? 'var(--primary)' : 'transparent',
+                        color: counterMode === 'descanso' ? '#ffffff' : 'var(--text-secondary)',
+                        transition: 'all 0.2s'
+                      }}
+                    >
+                      ⏳ Descanso (Regressivo)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchCounterMode('cronometro')}
+                      style={{
+                        flex: 1,
+                        padding: '10px 12px',
+                        borderRadius: '8px',
+                        border: 'none',
+                        cursor: 'pointer',
+                        fontWeight: '700',
+                        fontSize: '0.85rem',
+                        backgroundColor: counterMode === 'cronometro' ? 'var(--primary)' : 'transparent',
+                        color: counterMode === 'cronometro' ? '#ffffff' : 'var(--text-secondary)',
+                        transition: 'all 0.2s'
+                      }}
+                    >
+                      ⏱️ Cronômetro Livre
+                    </button>
+                  </div>
+
+                  {/* Display Principal do Temporizador */}
+                  <div style={{
+                    padding: '28px 20px',
+                    borderRadius: '18px',
+                    backgroundColor: 'var(--bg-secondary)',
+                    border: `1px solid ${counterRunning ? 'var(--primary)' : 'var(--border-color)'}`,
+                    textAlign: 'center',
+                    boxShadow: counterRunning ? '0 0 24px rgba(139, 92, 246, 0.22)' : 'var(--shadow-sm)'
+                  }}>
+                    <span style={{ fontSize: '0.78rem', fontWeight: '700', letterSpacing: '1px', textTransform: 'uppercase', color: counterRunning ? 'var(--primary)' : 'var(--text-secondary)' }}>
+                      {counterMode === 'descanso'
+                        ? (counterSeconds === 0 ? 'Descanso Concluído!' : counterRunning ? 'Descanso em Andamento' : 'Pronto para Iniciar')
+                        : (counterRunning ? 'Cronômetro em Andamento' : 'Cronômetro Pausado')}
+                    </span>
+
+                    <div style={{
+                      fontSize: 'clamp(3.2rem, 12vw, 4.6rem)',
+                      fontWeight: '800',
+                      fontVariantNumeric: 'tabular-nums',
+                      letterSpacing: '2px',
+                      margin: '10px 0 14px 0',
+                      color: counterMode === 'descanso' && counterSeconds <= 5 && counterSeconds > 0 ? '#f59e0b' : 'var(--text-primary)'
+                    }}>
+                      {formatTimerMMSS(counterSeconds)}
+                    </div>
+
+                    {counterMode === 'descanso' && (
+                      <div style={{ width: '100%', height: '8px', backgroundColor: 'var(--bg-tertiary)', borderRadius: '99px', overflow: 'hidden', marginBottom: '20px' }}>
+                        <div style={{
+                          width: `${progressPct}%`,
+                          height: '100%',
+                          background: 'linear-gradient(90deg, var(--primary), var(--secondary))',
+                          transition: 'width 0.35s ease'
+                        }} />
+                      </div>
+                    )}
+
+                    {/* Botões Principais: Iniciar/Pausar e Zerar */}
+                    <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        onClick={handleToggleCounterRun}
+                        className="btn-primary"
+                        style={{
+                          flex: '1 1 160px',
+                          padding: '12px 20px',
+                          borderRadius: '12px',
+                          border: 'none',
+                          fontWeight: '800',
+                          fontSize: '0.95rem',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '8px',
+                          backgroundColor: counterRunning ? '#f59e0b' : 'var(--primary)',
+                          color: '#ffffff'
+                        }}
+                      >
+                        {counterRunning ? <><Pause size={18} /> Pausar</> : <><Play size={18} /> Iniciar</>}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleResetCounter}
+                        style={{
+                          flex: '0 1 130px',
+                          padding: '12px 18px',
+                          borderRadius: '12px',
+                          border: '1px solid var(--border-color)',
+                          backgroundColor: 'var(--bg-tertiary)',
+                          color: 'var(--text-primary)',
+                          fontWeight: '700',
+                          fontSize: '0.9rem',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '6px'
+                        }}
+                      >
+                        <RefreshCw size={16} /> Zerar
+                      </button>
+                    </div>
+
+                    {/* Ajuste rápido -10s / +10s no modo descanso */}
+                    {counterMode === 'descanso' && (
+                      <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', marginTop: '14px' }}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = Math.max(5, counterSeconds - 10);
+                            setCounterSeconds(next);
+                            if (!counterRunning) setCounterPresetSec(next);
+                          }}
+                          style={{
+                            padding: '6px 14px',
+                            borderRadius: '8px',
+                            border: '1px solid var(--border-color)',
+                            backgroundColor: 'var(--bg-tertiary)',
+                            color: 'var(--text-secondary)',
+                            fontWeight: '700',
+                            fontSize: '0.8rem',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          -10s
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = Math.min(600, counterSeconds + 10);
+                            setCounterSeconds(next);
+                            if (!counterRunning) setCounterPresetSec(next);
+                          }}
+                          style={{
+                            padding: '6px 14px',
+                            borderRadius: '8px',
+                            border: '1px solid var(--border-color)',
+                            backgroundColor: 'var(--bg-tertiary)',
+                            color: 'var(--text-secondary)',
+                            fontWeight: '700',
+                            fontSize: '0.8rem',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          +10s
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCounterVoiceAlert(v => !v)}
+                          style={{
+                            padding: '6px 12px',
+                            borderRadius: '8px',
+                            border: `1px solid ${counterVoiceAlert ? 'var(--primary)' : 'var(--border-color)'}`,
+                            backgroundColor: counterVoiceAlert ? 'rgba(139, 92, 246, 0.14)' : 'var(--bg-tertiary)',
+                            color: counterVoiceAlert ? 'var(--primary)' : 'var(--text-secondary)',
+                            fontWeight: '700',
+                            fontSize: '0.8rem',
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px'
+                          }}
+                          title="Ativar ou desativar aviso por voz do Assistente ao finalizar descanso"
+                        >
+                          {counterVoiceAlert ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                          <span>Voz {counterVoiceAlert ? 'ON' : 'OFF'}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Tempos Rápidos (Presets) */}
+                  <div style={{ padding: '16px', borderRadius: '14px', backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border-color)' }}>
+                    <span style={{ display: 'block', fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-secondary)', marginBottom: '10px', textTransform: 'uppercase' }}>
+                      Tempos Rápidos de Descanso
+                    </span>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                      {quickPresets.map((p) => {
+                        const isSelected = counterMode === 'descanso' && counterPresetSec === p.sec;
+                        return (
+                          <button
+                            key={p.sec}
+                            type="button"
+                            onClick={() => handleSelectCounterPreset(p.sec)}
+                            style={{
+                              padding: '10px 8px',
+                              borderRadius: '10px',
+                              border: `1px solid ${isSelected ? 'var(--primary)' : 'var(--border-color)'}`,
+                              backgroundColor: isSelected ? 'rgba(139, 92, 246, 0.18)' : 'var(--bg-tertiary)',
+                              color: isSelected ? 'var(--primary)' : 'var(--text-primary)',
+                              fontWeight: '700',
+                              fontSize: '0.88rem',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            {p.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Contador Rápido de Séries */}
+                  <div style={{
+                    padding: '16px',
+                    borderRadius: '14px',
+                    backgroundColor: 'var(--bg-secondary)',
+                    border: '1px solid var(--border-color)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    flexWrap: 'wrap'
+                  }}>
+                    <div>
+                      <span style={{ display: 'block', fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
+                        Séries Concluídas Agora
+                      </span>
+                      <strong style={{ fontSize: '1.35rem', color: 'var(--text-primary)' }}>
+                        {counterSetsDone} {counterSetsDone === 1 ? 'série' : 'séries'}
+                      </strong>
+                    </div>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                      <button
+                        type="button"
+                        onClick={() => setCounterSetsDone(s => Math.max(0, s - 1))}
+                        style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-primary)', fontWeight: '800', cursor: 'pointer' }}
+                      >
+                        -
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCounterSetsDone(s => s + 1)}
+                        style={{ padding: '8px 14px', borderRadius: '8px', border: 'none', backgroundColor: 'var(--status-success)', color: '#ffffff', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                      >
+                        <Plus size={15} /> Série
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCounterSetsDone(0)}
+                        style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', backgroundColor: 'transparent', color: 'var(--text-secondary)', fontWeight: '600', fontSize: '0.8rem', cursor: 'pointer' }}
+                      >
+                        Zerar
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Outras Abas */}
-            {activeTab !== 'treinos' && activeTab !== 'medidas' && activeTab !== 'evolucao' && activeTab !== 'financeiro' && (
+            {activeTab !== 'treinos' && activeTab !== 'medidas' && activeTab !== 'evolucao' && activeTab !== 'financeiro' && activeTab !== 'contador' && (
               <div style={styles.emptyState}>
                 <div style={styles.pulseRing}>
                   <IconComponent size={40} style={{ color: 'var(--primary)' }} />
@@ -4204,7 +4608,11 @@ const Aluno = () => {
         const currentPlayingUrl = videoSourceTab === 'professor' 
           ? (officialVideo || customVideo) 
           : (customVideo || officialVideo);
-        const isDirectVideo = currentPlayingUrl && (currentPlayingUrl.endsWith('.mp4') || currentPlayingUrl.endsWith('.webm') || currentPlayingUrl.startsWith('data:video'));
+        const isDirectVideo = isDirectMediaVideo(currentPlayingUrl);
+        const embedUrl = currentPlayingUrl && !isDirectVideo ? formatVideoEmbedUrl(currentPlayingUrl, activeVideoEx.name) : '';
+        const externalUrl = getExternalWatchUrl(currentPlayingUrl, activeVideoEx.name);
+        const youtubeSearchUrl = getExternalWatchUrl('', activeVideoEx.name);
+        const canShowEmbed = Boolean(currentPlayingUrl) && (isDirectVideo || (canEmbedVideoUrl(embedUrl) && videoEmbedStatus !== 'fallback'));
 
         return (
           <div style={styles.modalOverlay}>
@@ -4321,7 +4729,7 @@ const Aluno = () => {
                 </span>
               </div>
 
-              {/* PLAYER DE VÍDEO INTELIGENTE */}
+              {/* PLAYER DE VÍDEO INTELIGENTE COM FALLBACK CLARO */}
               <div style={styles.videoWrapper}>
                 {currentPlayingUrl ? (
                   isDirectVideo ? (
@@ -4330,6 +4738,7 @@ const Aluno = () => {
                       controls
                       autoPlay
                       playsInline
+                      onError={() => setVideoEmbedStatus('fallback')}
                       style={{
                         position: 'absolute',
                         top: 0,
@@ -4340,15 +4749,79 @@ const Aluno = () => {
                         backgroundColor: '#000'
                       }}
                     />
-                  ) : (
+                  ) : canShowEmbed ? (
                     <iframe
-                      src={formatVideoEmbedUrl(currentPlayingUrl)}
+                      src={embedUrl}
                       title={`Instruções de execução - ${activeVideoEx.name}`}
                       frameBorder="0"
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      referrerPolicy="strict-origin-when-cross-origin"
                       allowFullScreen
                       style={styles.iframe}
                     />
+                  ) : (
+                    <div style={{
+                      position: 'absolute',
+                      inset: 0,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      padding: '20px',
+                      textAlign: 'center',
+                      background: 'linear-gradient(135deg, #111827 0%, #1e1b4b 100%)',
+                      color: '#f8fafc',
+                      gap: '10px'
+                    }}>
+                      <Tv size={32} color="#a78bfa" />
+                      <p style={{ margin: 0, fontWeight: '700', fontSize: '0.95rem' }}>
+                        Este vídeo não pôde ser incorporado aqui
+                      </p>
+                      <p style={{ margin: 0, fontSize: '0.78rem', color: '#cbd5e1', maxWidth: '320px' }}>
+                        O site de origem bloqueou a exibição embutida ou o link está indisponível. Abra diretamente em uma nova aba:
+                      </p>
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center', marginTop: '4px' }}>
+                        <a
+                          href={externalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: '9px 16px',
+                            borderRadius: '8px',
+                            backgroundColor: '#8b5cf6',
+                            color: '#ffffff',
+                            fontWeight: '700',
+                            fontSize: '0.82rem',
+                            textDecoration: 'none'
+                          }}
+                        >
+                          <ExternalLink size={14} /> Abrir vídeo em nova aba
+                        </a>
+                        <a
+                          href={youtubeSearchUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: '9px 14px',
+                            borderRadius: '8px',
+                            border: '1px solid rgba(255,255,255,0.25)',
+                            backgroundColor: 'rgba(255,255,255,0.08)',
+                            color: '#f8fafc',
+                            fontWeight: '600',
+                            fontSize: '0.8rem',
+                            textDecoration: 'none'
+                          }}
+                        >
+                          Buscar no YouTube
+                        </a>
+                      </div>
+                    </div>
                   )
                 ) : (
                   <div style={{ 
@@ -4381,6 +4854,43 @@ const Aluno = () => {
                   </div>
                 )}
               </div>
+
+              {/* Ação de Fallback Externo sempre visível (caso bloqueio de rede/navegador) */}
+              {currentPlayingUrl && !isDirectVideo && (
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                  flexWrap: 'wrap',
+                  marginTop: '-10px',
+                  marginBottom: '14px',
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  backgroundColor: 'var(--bg-secondary)',
+                  border: '1px solid var(--border-color)',
+                  fontSize: '0.78rem'
+                }}>
+                  <span style={{ color: 'var(--text-secondary)' }}>
+                    Não carregou ou prefere tela cheia?
+                  </span>
+                  <a
+                    href={externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      color: 'var(--primary)',
+                      fontWeight: '700',
+                      textDecoration: 'none'
+                    }}
+                  >
+                    <ExternalLink size={13} /> Abrir vídeo em nova aba
+                  </a>
+                </div>
+              )}
 
               {/* SEÇÃO DO ALUNO: PERSONALIZAR OU GRAVAR SEU VÍDEO */}
               <div style={styles.dualLinkBox}>

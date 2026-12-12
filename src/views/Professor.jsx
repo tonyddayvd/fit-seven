@@ -60,7 +60,8 @@ import {
 import { 
   EXERCISE_CATALOG, 
   EXERCISE_CATEGORIES, 
-  formatVideoEmbedUrl 
+  formatVideoEmbedUrl,
+  isValidExerciseName
 } from '../utils/videoService';
 import { formatCPF, formatPhone, validateCPF } from '../utils/validators';
 import ExerciseVideoManagerModal from '../components/ExerciseVideoManagerModal';
@@ -216,7 +217,7 @@ const Professor = () => {
   // Alunos vinculados e solicitações pendentes de aprovação
   const pendingStudentLinks = (usersList || []).filter(u => u.role === 'aluno' && (u.tenantId === user?.id || u.tenantId === user?.tenantId) && u.statusVinculo === 'pendente_aprovacao');
   const myStudents = (usersList || []).filter(u => u.role === 'aluno' && (u.tenantId === user?.id || u.tenantId === user?.tenantId) && u.statusVinculo !== 'pendente_aprovacao' && u.statusVinculo !== 'recusado');
-  const ownStudentsCount = myStudents.filter(u => u.tenantId === user?.id).length;
+  const activeStudentsCount = myStudents.length;
   const maxLimit = user?.limiteAlunos || 10;
 
   // Prescrição Studio states
@@ -714,18 +715,22 @@ const Professor = () => {
   // Criar exercício personalizado livre
   const handleAddCustomExercise = (e) => {
     e.preventDefault();
-    if (!customExercise.name.trim()) {
-      alert('Por favor, informe o nome do exercício.');
+    if (!isValidExerciseName(customExercise.name)) {
+      alert('Por favor, informe um nome válido para o exercício (mínimo 2 letras; não use nomes genéricos como "Outro").');
+      return;
+    }
+    if (!customExercise.reps || !String(customExercise.reps).trim()) {
+      alert('Por favor, informe as Séries e Repetições do exercício (ex: 4x10-12).');
       return;
     }
 
-    const formattedVideo = formatVideoEmbedUrl(customExercise.video_oficial_url);
+    const formattedVideo = formatVideoEmbedUrl(customExercise.video_oficial_url, customExercise.name.trim());
     const newEx = {
       id: `ex_cust_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
       split: prescribeSplit,
       name: customExercise.name.trim(),
       category: customExercise.category || 'Geral',
-      reps: customExercise.reps.trim() || '4x10-12',
+      reps: customExercise.reps.trim(),
       load: customExercise.load.trim() || 'Carga Livre',
       status: 'pendente',
       video_oficial_url: formattedVideo,
@@ -842,18 +847,47 @@ const Professor = () => {
       }
     }
 
+    // Validação rigorosa: impedir publicar exercícios sem nome válido (ex: vazio ou "Outro") ou sem séries/reps
+    const invalidExercises = [];
+    studentExercises.forEach((ex, idx) => {
+      const splitLabel = ex.split || 'A';
+      const missingName = !isValidExerciseName(ex.name);
+      const missingReps = !ex.reps || !String(ex.reps).trim();
+      if (missingName || missingReps) {
+        const issues = [];
+        if (missingName) issues.push('nome válido (não deixe vazio nem use "Outro")');
+        if (missingReps) issues.push('séries/repetições');
+        invalidExercises.push(`• Treino ${splitLabel} (Exercício #${idx + 1}): preencha ${issues.join(' e ')}`);
+      }
+    });
+
+    if (invalidExercises.length > 0) {
+      alert(
+        `Não é possível publicar o treino com exercícios incompletos:\n\n${invalidExercises.slice(0, 6).join('\n')}${invalidExercises.length > 6 ? `\n... e mais ${invalidExercises.length - 6} item(ns).` : ''}\n\nCorrija os campos ou remova os exercícios vazios antes de salvar.`
+      );
+      return;
+    }
+
+    const sanitizedExercises = studentExercises.map(ex => ({
+      ...ex,
+      name: ex.name.trim(),
+      category: (ex.category || 'Geral').trim() || 'Geral',
+      reps: String(ex.reps).trim(),
+      load: (ex.load && String(ex.load).trim()) ? String(ex.load).trim() : 'Carga Livre'
+    }));
+
     setIsSaving(true);
     const targetStudentObj = myStudents.find(s => s.id === selectedStudent);
     try {
       const currentData = workoutsByStudent[selectedStudent] || {};
       await updateWorkoutByProfessor(selectedStudent, {
         ...currentData,
-        exercises: studentExercises,
+        exercises: sanitizedExercises,
         isVip: true,
         status: 'published'
       });
 
-      setSuccessMsg(`Treino publicado com sucesso para ${targetStudentObj?.name || 'o aluno'} (${studentExercises.length} exercícios em ${availableSplits.length} divisões)!`);
+      setSuccessMsg(`Treino publicado com sucesso para ${targetStudentObj?.name || 'o aluno'} (${sanitizedExercises.length} exercícios em ${availableSplits.length} divisões)!`);
       setTimeout(() => setSuccessMsg(''), 4500);
     } catch (err) {
       console.error(err);
@@ -924,7 +958,7 @@ const Professor = () => {
 
   // CRUD & Convite Handlers
   const openAddStudent = () => {
-    if (ownStudentsCount >= maxLimit) {
+    if (activeStudentsCount >= maxLimit) {
       alert(`Você atingiu o limite de ${maxLimit} vagas do seu plano. Faça um upgrade de plano ou libere vagas para adicionar novos alunos.`);
       return;
     }
@@ -1136,16 +1170,16 @@ const Professor = () => {
           <div style={styles.limitCard}>
             <div style={styles.limitMeta}>
               <span>Vagas Utilizadas:</span>
-              <strong style={{ color: ownStudentsCount >= maxLimit ? 'var(--status-danger)' : 'var(--status-success)' }}>
-                {ownStudentsCount} / {maxLimit}
+              <strong style={{ color: activeStudentsCount >= maxLimit ? 'var(--status-danger)' : 'var(--status-success)' }}>
+                {activeStudentsCount} / {maxLimit}
               </strong>
             </div>
             <div style={styles.progressBarBg}>
               <div 
                 style={{ 
                   ...styles.progressBarFill, 
-                  width: `${Math.min((ownStudentsCount / maxLimit) * 100, 100)}%`,
-                  backgroundColor: ownStudentsCount >= maxLimit ? 'var(--status-danger)' : 'var(--primary)'
+                  width: `${Math.min((activeStudentsCount / maxLimit) * 100, 100)}%`,
+                  backgroundColor: activeStudentsCount >= maxLimit ? 'var(--status-danger)' : 'var(--primary)'
                 }} 
               />
             </div>
@@ -1249,21 +1283,21 @@ const Professor = () => {
             justifyContent: 'space-between', 
             alignItems: 'center', 
             marginBottom: '20px',
-            background: ownStudentsCount >= maxLimit ? 'rgba(239, 68, 68, 0.1)' : 'var(--bg-secondary)',
+            background: activeStudentsCount >= maxLimit ? 'rgba(239, 68, 68, 0.1)' : 'var(--bg-secondary)',
             padding: '15px 20px',
             borderRadius: 'var(--radius-md)',
-            border: `1px solid ${ownStudentsCount >= maxLimit ? 'rgba(239, 68, 68, 0.3)' : 'var(--border-color)'}`
+            border: `1px solid ${activeStudentsCount >= maxLimit ? 'rgba(239, 68, 68, 0.3)' : 'var(--border-color)'}`
           }}>
             <div>
               <h3 style={{ margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Shield size={20} color={ownStudentsCount >= maxLimit ? '#ef4444' : 'var(--accent-primary)'} />
+                <Shield size={20} color={activeStudentsCount >= maxLimit ? '#ef4444' : 'var(--accent-primary)'} />
                 Licença de Alunos (Seats)
               </h3>
               <p style={{ margin: '5px 0 0 0', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-                Vagas Utilizadas: <strong style={{ color: ownStudentsCount >= maxLimit ? '#ef4444' : 'var(--text-primary)' }}>{ownStudentsCount} de {maxLimit}</strong>
+                Vagas Utilizadas: <strong style={{ color: activeStudentsCount >= maxLimit ? '#ef4444' : 'var(--text-primary)' }}>{activeStudentsCount} de {maxLimit}</strong>
               </p>
             </div>
-            {ownStudentsCount >= maxLimit && (
+            {activeStudentsCount >= maxLimit && (
               <span style={{ color: '#ef4444', fontSize: '0.85rem', fontWeight: 'bold' }}>Limite Atingido</span>
             )}
           </div>
@@ -3630,6 +3664,12 @@ const Professor = () => {
               
               <div style={{ display: 'flex', gap: '15px' }}>
                 <button onClick={async () => {
+                  const reviewExs = Array.isArray(reviewWorkoutData?.exercises) ? reviewWorkoutData.exercises : [];
+                  const badReview = reviewExs.filter(ex => !isValidExerciseName(ex?.name) || !ex?.reps || !String(ex.reps).trim());
+                  if (badReview.length > 0) {
+                    alert(`Há ${badReview.length} exercício(s) sem nome válido (ou "Outro") ou sem séries/repetições no JSON. Corrija antes de liberar para o aluno.`);
+                    return;
+                  }
                   try {
                     await updateWorkoutByProfessor(reviewingStudentId, { ...reviewWorkoutData, status: 'published' });
                     setReviewingStudentId(null);
