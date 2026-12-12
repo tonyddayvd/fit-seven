@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
-import { Sun, Moon, LogOut, Dumbbell, ShieldAlert, Smartphone, Download } from 'lucide-react';
+import { Sun, Moon, LogOut, Dumbbell, ShieldAlert, Smartphone, Download, UserCheck, Briefcase } from 'lucide-react';
 
 const Header = () => {
-  const { theme, toggleTheme, user, activeRole, activeTenant, logout, bypassRole } = useApp();
+  const { theme, toggleTheme, user, activeRole, activeTenant, logout, bypassRole, toggleProfessorView } = useApp();
   const [isStandalone, setIsStandalone] = useState(false);
 
   useEffect(() => {
@@ -42,6 +42,40 @@ const Header = () => {
             <ShieldAlert size={16} />
             <span>MODO MASTER {bypassRole ? `(SIMULANDO: ${bypassRole.toUpperCase()})` : '(ORIGINAL)'}</span>
           </div>
+        )}
+
+        {/* Alternância Rápida para o Professor treinar como Aluno ou voltar */}
+        {user?.role === 'professor' && (
+          <button
+            onClick={toggleProfessorView}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 14px',
+              borderRadius: 'var(--radius-sm, 6px)',
+              fontSize: '0.82rem',
+              fontWeight: '700',
+              cursor: 'pointer',
+              border: activeRole === 'aluno' ? '1px solid #10b981' : '1px solid #8b5cf6',
+              backgroundColor: activeRole === 'aluno' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(139, 92, 246, 0.15)',
+              color: activeRole === 'aluno' ? '#10b981' : '#8b5cf6',
+              transition: 'all 0.2s ease',
+            }}
+            title={activeRole === 'aluno' ? 'Clique para retornar ao Painel do Professor' : 'Clique para alternar para o Perfil de Aluno e treinar'}
+          >
+            {activeRole === 'aluno' ? (
+              <>
+                <Briefcase size={15} />
+                <span>Voltar ao Painel do Professor</span>
+              </>
+            ) : (
+              <>
+                <Dumbbell size={15} />
+                <span>Modo Aluno (Meu Treino)</span>
+              </>
+            )}
+          </button>
         )}
 
         {/* Botão Compacto de Instalação PWA na Navbar */}

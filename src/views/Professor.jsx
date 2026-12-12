@@ -162,7 +162,8 @@ const Professor = () => {
     preRegisterUser,
     approveStudentLink,
     rejectStudentLink,
-    generateWhatsAppInvite
+    generateWhatsAppInvite,
+    toggleProfessorView
   } = useApp();
 
   const [activeTab, setActiveTab] = useState('alunos'); // 'alunos', 'prescribe', 'anamnese', 'planos', 'financeiro', 'perfil'
@@ -1058,7 +1059,29 @@ const Professor = () => {
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <button 
+            onClick={toggleProfessorView}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 14px',
+              backgroundColor: 'rgba(139, 92, 246, 0.15)',
+              border: '1px solid #8b5cf6',
+              color: '#a78bfa',
+              borderRadius: 'var(--radius-sm, 6px)',
+              fontWeight: '700',
+              fontSize: '0.82rem',
+              cursor: 'pointer',
+              transition: 'all 0.2s ease',
+            }}
+            title="Alternar para perfil de Aluno para realizar seus treinos"
+          >
+            <Dumbbell size={14} />
+            <span>Meu Treino (Modo Aluno)</span>
+          </button>
+
           {activeTab !== 'alunos' && (
             <button 
               onClick={() => navigateToTab('alunos')} 
@@ -1494,6 +1517,13 @@ const Professor = () => {
                             </td>
                             <td style={{ ...styles.tableCell, textAlign: 'right' }}>
                               <div style={styles.actionsGroup}>
+                                <button 
+                                  onClick={() => loginAsUser(student)}
+                                  style={{ ...styles.actionBtn, color: '#06b6d4', backgroundColor: 'rgba(6, 182, 212, 0.12)' }}
+                                  title="Entrar no perfil do aluno e visualizar exatamente o que ele vê no app"
+                                >
+                                  <Eye size={14} style={{ marginRight: '4px' }} /> Ver como Aluno
+                                </button>
                                 <button 
                                   onClick={() => handleSendExistingStudentInvite(student)}
                                   style={{ ...styles.actionBtn, color: '#22c55e', backgroundColor: 'rgba(34, 197, 94, 0.12)' }}

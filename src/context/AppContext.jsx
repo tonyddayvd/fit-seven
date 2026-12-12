@@ -1860,7 +1860,7 @@ export const AppProvider = ({ children }) => {
   };
 
   const applyBypass = (role, tenantId) => {
-    if (user?.role !== 'master') return;
+    if (user?.role !== 'master' && user?.role !== 'professor') return;
     setBypassRole(role);
     setBypassTenantId(tenantId);
     if (role) {
@@ -1875,7 +1875,16 @@ export const AppProvider = ({ children }) => {
     }
   };
 
-  const activeRole = (user?.role === 'master' && bypassRole) ? bypassRole : user?.role;
+  // Alternância rápida do Professor para treinar como Aluno ou voltar
+  const toggleProfessorView = () => {
+    if (activeRole === 'professor') {
+      applyBypass('aluno', user?.tenantId);
+    } else {
+      applyBypass(null, null);
+    }
+  };
+
+  const activeRole = ((user?.role === 'master' || user?.role === 'professor') && bypassRole) ? bypassRole : user?.role;
   const activeTenantId = (user?.role === 'master' && bypassTenantId) ? bypassTenantId : user?.tenantId;
   const activeTenant = tenants[Object.keys(tenants).find(k => tenants[k].id === activeTenantId)] || { name: 'Fit Seven Platform', subdomain: 'system' };
 
@@ -2100,6 +2109,7 @@ export const AppProvider = ({ children }) => {
       toggleUserVip,
       loginAsUser,
       revertToMaster,
+      toggleProfessorView,
       resetDatabase,
       exportDatabase,
       importDatabase,

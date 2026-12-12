@@ -22,22 +22,68 @@ function App() {
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'var(--bg-primary)',
-        color: 'var(--text-primary)',
+        background: 'radial-gradient(circle at center, #111827 0%, #07090e 100%)',
+        color: '#ffffff',
         fontFamily: 'Inter, sans-serif'
       }}>
         <div style={{
-          width: '50px',
-          height: '50px',
-          border: '4px solid var(--border-color)',
-          borderTopColor: 'var(--accent-primary)',
-          borderRadius: '50%',
-          animation: 'spin 1s linear infinite',
-          marginBottom: '20px'
-        }} />
-        <p style={{ fontWeight: '600', letterSpacing: '0.5px' }}>Carregando ecossistema Fit Seven...</p>
+          position: 'relative',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginBottom: '28px'
+        }}>
+          {/* Brilho neon de fundo */}
+          <div style={{
+            position: 'absolute',
+            width: '150px',
+            height: '150px',
+            background: 'radial-gradient(circle, rgba(139, 92, 246, 0.45) 0%, rgba(6, 182, 212, 0.2) 50%, transparent 70%)',
+            borderRadius: '50%',
+            filter: 'blur(16px)'
+          }} />
+          
+          {/* Logo Fit Seven completa com cantos arredondados suaves para nunca cortar o texto */}
+          <img 
+            src="/fit-seven/assets/logo.jpg" 
+            alt="Fit Seven" 
+            style={{
+              width: '128px',
+              height: '128px',
+              objectFit: 'contain',
+              borderRadius: '24px',
+              position: 'relative',
+              zIndex: 1,
+              boxShadow: '0 12px 35px rgba(0, 0, 0, 0.7), 0 0 25px rgba(139, 92, 246, 0.35)'
+            }}
+          />
+        </div>
+
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10px'
+        }}>
+          <div style={{
+            width: '22px',
+            height: '22px',
+            border: '2.5px solid rgba(139, 92, 246, 0.25)',
+            borderTopColor: '#8b5cf6',
+            borderRadius: '50%',
+            animation: 'appSpin 0.9s linear infinite'
+          }} />
+          <span style={{ 
+            color: '#94a3b8', 
+            fontSize: '0.92rem', 
+            fontWeight: '600', 
+            letterSpacing: '0.5px' 
+          }}>
+            Carregando ecossistema Fit Seven...
+          </span>
+        </div>
+
         <style>{`
-          @keyframes spin {
+          @keyframes appSpin {
             to { transform: rotate(360deg); }
           }
         `}</style>
@@ -84,7 +130,9 @@ function App() {
       {originalUser && (
         <div style={styles.bypassBanner}>
           <span>🕵️ MODO VISUALIZAÇÃO: Você está acessando como <strong>{user?.name}</strong> ({user?.role?.toUpperCase()}).</span>
-          <button onClick={revertToMaster} style={styles.revertBtn}>Voltar ao meu Painel</button>
+          <button onClick={revertToMaster} style={styles.revertBtn}>
+            Voltar ao meu Painel {originalUser?.role === 'professor' ? '(Professor)' : '(Master)'}
+          </button>
         </div>
       )}
       <div style={styles.container}>
