@@ -50,7 +50,9 @@ import {
 import MedalComposer from '../components/MedalComposer';
 import FaqSection from '../components/FaqSection';
 import GuidedRoutineModal from '../components/GuidedRoutineModal';
+import VoiceSettingsPanel from '../components/VoiceSettingsPanel';
 import { FEEDBACK_LEVEL_META } from '../utils/studentAnalytics';
+import { speakSmart, pickCoachPhrase, stopSpeaking } from '../utils/voiceCoach';
 import { 
   formatVideoEmbedUrl, 
   getDefaultOfficialVideo, 
@@ -779,26 +781,35 @@ const Aluno = () => {
     return () => { cancelled = true; };
   }, [activeVideoEx, videoSourceTab]);
 
-  // Motor do Contador / Temporizador da aba Contador
+  // Motor do Contador / Temporizador da aba Contador (com contagem final pontual 3-2-1 prioritária)
   useEffect(() => {
     if (!counterRunning) return;
     const intervalId = setInterval(() => {
       setCounterSeconds((prev) => {
         if (counterMode === 'descanso') {
-          if (prev <= 1) {
-            setCounterRunning(false);
+          const next = prev - 1;
+          // Contagem final (3, 2, 1) com prioridade absoluta para sair limpa e pontual
+          if (next >= 1 && next <= 3) {
+            playBeep(800, 0.08);
             if (counterVoiceAlert) {
-              speakText('Tempo de descanso finalizado! Vamos para a próxima série.');
+              speakText(`${next}`, { priority: 'countdown', isCountdownDigit: true });
+            }
+          }
+          if (next <= 0) {
+            setCounterRunning(false);
+            playBeep(1100, 0.2);
+            if (counterVoiceAlert) {
+              speakText(pickCoachPhrase('fim_descanso', { nome: user?.name }), { priority: 'critical' });
             }
             return 0;
           }
-          return prev - 1;
+          return next;
         }
         return prev + 1;
       });
     }, 1000);
     return () => clearInterval(intervalId);
-  }, [counterRunning, counterMode, counterVoiceAlert]);
+  }, [counterRunning, counterMode, counterVoiceAlert, user?.name]);
 
   const formatTimerMMSS = (totalSec) => {
     const safe = Math.max(0, Number(totalSec) || 0);
@@ -826,10 +837,15 @@ const Aluno = () => {
   };
 
   const handleToggleCounterRun = () => {
-    if (!counterRunning && counterMode === 'descanso' && counterSeconds <= 0) {
+    const willRun = !counterRunning;
+    const startVal = (willRun && counterMode === 'descanso' && counterSeconds <= 0) ? counterPresetSec : counterSeconds;
+    if (willRun && counterMode === 'descanso' && counterSeconds <= 0) {
       setCounterSeconds(counterPresetSec);
     }
-    setCounterRunning((prev) => !prev);
+    setCounterRunning(willRun);
+    if (willRun && counterMode === 'descanso' && counterVoiceAlert && startVal > 6) {
+      speakText(pickCoachPhrase('descanso', { nome: user?.name, segundos: startVal }), { priority: 'high' });
+    }
   };
 
   // Estados da aba Medidas/Avaliação
@@ -907,10 +923,12 @@ const Aluno = () => {
   const [confirmObs, setConfirmObs] = useState('');
   const [confirmFeedbackNivel, setConfirmFeedbackNivel] = useState('ok');
   const [showGuidedRoutine, setShowGuidedRoutine] = useState(false);
+  const [showVoiceSettingsModal, setShowVoiceSettingsModal] = useState(false);
 
   // Salvar feedback rápido por exercício (Fácil / OK / Difícil)
-  const handleSetExerciseFeedback = (exId, nivel) => {
+  const handleSetExerciseFeedback = (exId, nivel, opts = {}) => {
     const nowIso = new Date().toISOString();
+    const targetEx = exercises.find((e) => e.id === exId);
     const updated = exercises.map((ex) =>
       ex.id === exId
         ? {
@@ -924,6 +942,12 @@ const Aluno = () => {
     updateStudentExercises(updated, finishedSplits).catch((err) => {
       console.warn('Feedback mantido localmente para sincronização:', err);
     });
+    // Fala contextual (apenas se não houver contagem ativa do Assistente de Série)
+    const isNearCountdown = Boolean(activeAssistantExId && assistantRunning && assistantTimer <= 6);
+    if (!opts.silent && !isNearCountdown) {
+      const ctx = nivel === 'dificil' ? 'feedback_dificil' : nivel === 'facil' ? 'feedback_facil' : 'incentivo_geral';
+      speakText(pickCoachPhrase(ctx, { nome: user?.name, exercicio: targetEx?.name }), { priority: 'high' });
+    }
   };
 
   // Conclusão rápida de exercício diretamente pela Rotina Guiada
@@ -1124,45 +1148,11 @@ const Aluno = () => {
     }
   };
 
-  const speakText = (text, onEndCallback) => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'pt-BR';
-      
-      // Filtra e escolhe uma voz premium ou mais natural em pt-BR
-      const voices = window.speechSynthesis.getVoices();
-      const ptVoices = voices.filter(v => v.lang.startsWith('pt'));
-      
-      // Procura por vozes que contenham 'google', 'natural', 'premium', 'microsoft' ou 'neural'
-      const premiumVoice = ptVoices.find(v => 
-        v.name.toLowerCase().includes('google') || 
-        v.name.toLowerCase().includes('natural') || 
-        v.name.toLowerCase().includes('premium') || 
-        v.name.toLowerCase().includes('neural') ||
-        v.name.toLowerCase().includes('microsoft') ||
-        v.name.toLowerCase().includes('daniel') ||
-        v.name.toLowerCase().includes('maria')
-      );
-      
-      if (premiumVoice) {
-        utterance.voice = premiumVoice;
-      } else if (ptVoices.length > 0) {
-        utterance.voice = ptVoices[0];
-      }
-      
-      // Ajuste fino de entonação e velocidade para soar mais humano
-      utterance.pitch = 1.05; // Levemente mais agudo/natural
-      utterance.rate = 1.0;   // Velocidade ideal (sem pressa)
-      
-      if (onEndCallback) {
-        utterance.onend = onEndCallback;
-      }
-      
-      window.speechSynthesis.speak(utterance);
-    } else {
-      if (onEndCallback) onEndCallback();
+  const speakText = (text, optionsOrCallback) => {
+    if (typeof optionsOrCallback === 'function') {
+      return speakSmart(text, { priority: 'high', onEnd: optionsOrCallback });
     }
+    return speakSmart(text, optionsOrCallback || { priority: 'normal' });
   };
 
   const playBeep = (frequency = 600, duration = 0.15) => {
@@ -1191,26 +1181,19 @@ const Aluno = () => {
 
           // Executa a inteligência apenas se a fase for 'execucao'
           if (assistantPhase === 'execucao') {
-            // 1. Contagem regressiva por voz nos últimos 5 segundos
+            // 1. Contagem regressiva final (5, 4, 3, 2, 1) — PRIORIDADE ABSOLUTA: cancela qualquer frase motivacional
             if (next >= 1 && next <= 5) {
-              speakText(`${next}`);
+              speakText(`${next}`, { priority: 'countdown', isCountdownDigit: true });
             }
 
-            // 2. Estímulo de Reta Final (Aos 8 segundos restantes, que é ~18% de 45s)
+            // 2. Estímulo curto de Reta Final aos 8 segundos (janela curta para encerrar antes do 5-4-3-2-1)
             if (next === 8) {
-              speakText('Reta final, dê o seu máximo agora!');
+              speakText(pickCoachPhrase('ultima_serie', { nome: user?.name }), { priority: 'normal' });
             }
 
-            // 3. Lembrete de Ritmo a cada 15 segundos executados (ex: aos 30s e 15s do timer de 45s)
+            // 3. Incentivo de meio de série apenas em janelas livres (next === 30 ou 15, longe da contagem final)
             if (next === 30 || next === 15) {
-              const frasesMotivacionais = [
-                'Mantenha o ritmo!',
-                'Concentra na execução!',
-                'Postura firme e respira!',
-                'Não para agora, continua!'
-              ];
-              const randomMsg = frasesMotivacionais[Math.floor(Math.random() * frasesMotivacionais.length)];
-              speakText(randomMsg);
+              speakText(pickCoachPhrase('meio_serie', { nome: user?.name }), { priority: 'normal' });
             }
           }
 
@@ -1587,8 +1570,11 @@ const Aluno = () => {
     if (assistantPhase === 'execucao') {
       setAssistantPhase('descanso');
       setAssistantTimer(30);
-      speakText('Série concluída! Aproveite para descansar por trinta segundos.', () => {
-        setAssistantRunning(true);
+      speakText(pickCoachPhrase('descanso', { nome: user?.name, segundos: 30 }), {
+        priority: 'critical',
+        onEnd: () => {
+          setAssistantRunning(true);
+        }
       });
     } else if (assistantPhase === 'descanso') {
       setAssistantPhase('execucao');
@@ -1598,8 +1584,12 @@ const Aluno = () => {
       const dynamicExecutionTime = exType.targetSeconds;
       
       setAssistantTimer(dynamicExecutionTime);
-      speakText(`Descanso finalizado. Força, inicie a próxima série agora!`, () => {
-        setAssistantRunning(true);
+      // Fim do descanso + retomada com prioridade de contagem
+      speakText(pickCoachPhrase('fim_descanso', { nome: user?.name }), {
+        priority: 'countdown',
+        onEnd: () => {
+          setAssistantRunning(true);
+        }
       });
     }
   };
@@ -1612,16 +1602,23 @@ const Aluno = () => {
     setActiveAssistantExId(exId);
     setAssistantPhase('execucao');
     setAssistantTimer(dynamicExecutionTime);
-    setAssistantRunning(false); // Mantém pausado até acabar de falar
-    speakText('Assistente ativado! Prepare-se para começar. Três, dois, um, força!', () => {
-      setAssistantRunning(true);
+    setAssistantRunning(false); // Mantém pausado até a contagem inicial concluir pontualmente
+    const exIntro = currentEx?.name ? `${currentEx.name}. ` : '';
+    speakText(`${exIntro}Prepare-se para começar. Três, dois, um, força!`, {
+      priority: 'countdown',
+      onEnd: () => {
+        setAssistantRunning(true);
+      }
     });
   };
 
   const togglePauseAssistant = () => {
     const nextRunning = !assistantRunning;
     setAssistantRunning(nextRunning);
-    speakText(nextRunning ? 'Assistente retomado.' : 'Assistente pausado.');
+    if (!nextRunning) {
+      stopSpeaking();
+    }
+    speakText(nextRunning ? 'Assistente retomado.' : 'Assistente pausado.', { priority: 'high' });
   };
 
   const openVideoModal = (ex) => {
@@ -1723,12 +1720,7 @@ const Aluno = () => {
     setExercises(updated);
     updateStudentExercises(updated, finishedSplits);
     playBeep(900, 0.1);
-    const frases = [
-      'Excelente execução! Continue assim.',
-      'Muito bem, músculo trabalhado com sucesso!',
-      'Perfeito! Você está mandando ver.'
-    ];
-    speakText(frases[Math.floor(Math.random() * frases.length)]);
+    speakText(pickCoachPhrase('incentivo_geral', { nome: user?.name }), { priority: 'high' });
   };
 
   const handleSkipExercise = (id) => {
@@ -1736,7 +1728,7 @@ const Aluno = () => {
     setExercises(updated);
     updateStudentExercises(updated, finishedSplits);
     playBeep(400, 0.25);
-    speakText('Tudo bem, esse exercício foi pulado. Vamos para o próximo!');
+    speakText('Tudo bem, esse exercício foi pulado. Vamos seguir para o próximo.', { priority: 'high' });
   };
 
   const handleFinishWorkout = () => {
@@ -1762,9 +1754,9 @@ const Aluno = () => {
     setAssistantRunning(false);
     
     if (is100Percent) {
-      speakText('Parabéns! Treino finalizado com cem por cento de aproveitamento. Você é incrível!');
+      speakText(pickCoachPhrase('conclusao_treino', { nome: user?.name }), { priority: 'critical' });
     } else {
-      speakText('Treino encerrado. Algumas etapas foram puladas, mas o importante é manter a constância!');
+      speakText(`Treino encerrado${user?.name ? `, ${user.name.split(' ')[0]}` : ''}. Algumas etapas foram puladas, mas o importante é manter a constância!`, { priority: 'critical' });
     }
   };
 
@@ -2660,32 +2652,55 @@ const Aluno = () => {
                       })()}
                     </div>
 
-                    {/* Atalho para Rotina Guiada Completa (Aquecimento -> Treino -> Alongamento) */}
-                    {exercisesForActiveSplit.length > 0 && !isSplitDone(activeSplit) && (
+                    {/* Atalho para Rotina Guiada Completa + Configurações de Voz */}
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '14px' }}>
+                      {exercisesForActiveSplit.length > 0 && !isSplitDone(activeSplit) && (
+                        <button
+                          type="button"
+                          onClick={() => setShowGuidedRoutine(true)}
+                          style={{
+                            flex: '1 1 260px',
+                            padding: '12px 16px',
+                            borderRadius: '12px',
+                            border: '1px solid rgba(139, 92, 246, 0.45)',
+                            background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(6, 182, 212, 0.14))',
+                            color: 'var(--text-primary)',
+                            fontWeight: '800',
+                            fontSize: '0.86rem',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '8px'
+                          }}
+                        >
+                          <Play size={16} color="var(--primary)" />
+                          <span>Iniciar Rotina Guiada Completa (Aquecimento → Treino {activeSplit} → Alongamento)</span>
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => setShowGuidedRoutine(true)}
+                        onClick={() => setShowVoiceSettingsModal(true)}
                         style={{
-                          width: '100%',
-                          marginBottom: '14px',
-                          padding: '12px 16px',
+                          padding: '10px 14px',
                           borderRadius: '12px',
-                          border: '1px solid rgba(139, 92, 246, 0.45)',
-                          background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(6, 182, 212, 0.14))',
+                          border: '1px solid var(--border-color)',
+                          backgroundColor: 'var(--bg-secondary)',
                           color: 'var(--text-primary)',
-                          fontWeight: '800',
-                          fontSize: '0.86rem',
+                          fontWeight: '700',
+                          fontSize: '0.82rem',
                           cursor: 'pointer',
-                          display: 'flex',
+                          display: 'inline-flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          gap: '8px'
+                          gap: '6px'
                         }}
+                        title="Escolher voz feminina natural, velocidade, tom e ouvir teste"
                       >
-                        <Play size={16} color="var(--primary)" />
-                        <span>Iniciar Rotina Guiada Completa (Aquecimento → Treino {activeSplit} → Alongamento)</span>
+                        <Volume2 size={15} color="var(--primary)" />
+                        <span>Voz da Assistente</span>
                       </button>
-                    )}
+                    </div>
 
                     <div style={styles.exercisesGrid}>
                       {exercisesForActiveSplit.map((ex) => {
@@ -4620,6 +4635,23 @@ const Aluno = () => {
                           {counterVoiceAlert ? <Volume2 size={14} /> : <VolumeX size={14} />}
                           <span>Voz {counterVoiceAlert ? 'ON' : 'OFF'}</span>
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowVoiceSettingsModal(true)}
+                          style={{
+                            padding: '6px 12px',
+                            borderRadius: '8px',
+                            border: '1px solid var(--border-color)',
+                            backgroundColor: 'var(--bg-tertiary)',
+                            color: 'var(--text-primary)',
+                            fontWeight: '700',
+                            fontSize: '0.8rem',
+                            cursor: 'pointer'
+                          }}
+                          title="Escolher voz, velocidade e tom da assistente"
+                        >
+                          🎙️ Configurar Voz
+                        </button>
                       </div>
                     )}
                   </div>
@@ -5294,7 +5326,19 @@ const Aluno = () => {
                   updateStudentExercises(updated, finishedSplits);
                   setConfirmModalEx(null);
                   playBeep(900, 0.1);
-                  speakText(confirmReached100 ? 'Espetacular! Meta batida com sucesso.' : 'Muito bom relato, o importante é a constância!');
+                  // Verifica se acabou de cruzar a metade do treino ou usa feedback contextual
+                  const splitAfter = updated.filter(e => !isEmptyPlaceholderExercise(e) && (e.split || 'A') === activeSplit);
+                  const doneAfter = splitAfter.filter(e => e.status !== 'pendente').length;
+                  const halfPoint = Math.ceil(splitAfter.length / 2);
+                  let phraseCtx = 'incentivo_geral';
+                  if (confirmFeedbackNivel === 'dificil') {
+                    phraseCtx = 'feedback_dificil';
+                  } else if (confirmFeedbackNivel === 'facil') {
+                    phraseCtx = 'feedback_facil';
+                  } else if (splitAfter.length >= 4 && doneAfter === halfPoint) {
+                    phraseCtx = 'metade_treino';
+                  }
+                  speakText(pickCoachPhrase(phraseCtx, { nome: user?.name, exercicio: confirmModalEx.name }), { priority: 'high' });
                 }}
                 className="btn btn-primary"
                 style={{ fontSize: '0.8rem' }}
@@ -5306,13 +5350,30 @@ const Aluno = () => {
         </div>
       )}
 
+      {/* Modal de Configurações da Voz da Assistente */}
+      {showVoiceSettingsModal && (
+        <div style={styles.modalOverlay} className="animate-fade-in" onClick={() => setShowVoiceSettingsModal(false)}>
+          <div style={{ ...styles.modalCard, maxWidth: '500px' }} className="glass" onClick={(e) => e.stopPropagation()}>
+            <div style={styles.modalHeader}>
+              <h3 style={styles.modalTitle}>🎙️ Configurações da Assistente de Voz</h3>
+              <button onClick={() => setShowVoiceSettingsModal(false)} style={styles.closeModalBtn}>
+                <X size={18} />
+              </button>
+            </div>
+            <div style={{ marginTop: '12px' }}>
+              <VoiceSettingsPanel userName={user?.name} />
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Modal de Rotina Guiada Completa (Aquecimento -> Treino -> Alongamento) */}
       <GuidedRoutineModal
         isOpen={showGuidedRoutine}
         onClose={() => setShowGuidedRoutine(false)}
         splitLabel={activeSplit}
         exercises={exercisesForActiveSplit}
-        speakText={speakText}
+        userName={user?.name}
         playBeep={playBeep}
         onSetExerciseFeedback={handleSetExerciseFeedback}
         onQuickCompleteExercise={handleQuickCompleteFromRoutine}

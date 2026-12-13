@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Play, Pause, RefreshCw, ChevronLeft, ChevronRight, Volume2, VolumeX, Check, X, Sparkles, Timer } from 'lucide-react';
+import { Play, Pause, RefreshCw, ChevronLeft, ChevronRight, Volume2, VolumeX, Check, X, Sparkles, Timer, Sliders } from 'lucide-react';
 import { FEEDBACK_LEVEL_META } from '../utils/studentAnalytics';
+import { loadVoicePrefs, saveVoicePrefs, pickCoachPhrase, speakSmart, stopSpeaking } from '../utils/voiceCoach';
+import VoiceSettingsPanel from './VoiceSettingsPanel';
 
 const WARMUP_STEPS = [
   {
@@ -52,7 +54,7 @@ const GuidedRoutineModal = ({
   onClose,
   splitLabel = 'A',
   exercises = [],
-  speakText,
+  userName = '',
   playBeep,
   onSetExerciseFeedback,
   onQuickCompleteExercise
@@ -73,49 +75,104 @@ const GuidedRoutineModal = ({
   const [stepIndex, setStepIndex] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(steps[0]?.durationSec || 60);
   const [isRunning, setIsRunning] = useState(false);
-  const [voiceOn, setVoiceOn] = useState(true);
+  const [voiceOn, setVoiceOn] = useState(() => loadVoicePrefs().enabled);
   const [isRestSubMode, setIsRestSubMode] = useState(false);
+  const [showVoiceSettings, setShowVoiceSettings] = useState(false);
+  const [coachBannerText, setCoachBannerText] = useState('');
 
   const currentStep = steps[stepIndex] || steps[0];
+
+  const announce = (phrase, options = {}) => {
+    setCoachBannerText(phrase);
+    if (voiceOn) {
+      speakSmart(phrase, { ...options, overridePrefs: { enabled: true } });
+    }
+  };
 
   useEffect(() => {
     if (!isOpen) {
       setIsRunning(false);
+      stopSpeaking();
       return;
     }
+    const prefs = loadVoicePrefs();
+    setVoiceOn(prefs.enabled);
     setStepIndex(0);
     setSecondsLeft(steps[0]?.durationSec || 60);
     setIsRunning(false);
     setIsRestSubMode(false);
+    setShowVoiceSettings(false);
+    const welcome = pickCoachPhrase('boas_vindas', { nome: userName });
+    setCoachBannerText(welcome);
+    if (prefs.enabled) {
+      speakSmart(welcome, { priority: 'high', overridePrefs: { enabled: true } });
+    }
   }, [isOpen, splitLabel]);
 
   useEffect(() => {
-    if (!isOpen || !currentStep) return;
+    if (!isOpen || !currentStep || stepIndex === 0) return;
     setIsRunning(false);
     setIsRestSubMode(false);
     setSecondsLeft(currentStep.durationSec || 60);
-    if (voiceOn && speakText) {
-      speakText(`${currentStep.phaseLabel}: ${currentStep.title}.`);
+
+    let phrase = '';
+    if (currentStep.phase === 'aquecimento') {
+      phrase = pickCoachPhrase('aquecimento', { nome: userName, etapa: currentStep.title });
+    } else if (currentStep.phase === 'alongamento') {
+      phrase = pickCoachPhrase('alongamento', { nome: userName, etapa: currentStep.title });
+    } else {
+      const ex = currentStep.exercise;
+      phrase = pickCoachPhrase('inicio_exercicio', {
+        nome: userName,
+        exercicio: ex?.name || currentStep.title,
+        reps: ex?.reps,
+        carga: ex?.load
+      });
     }
+    announce(phrase, { priority: 'high' });
   }, [stepIndex]);
 
   useEffect(() => {
     if (!isOpen || !isRunning) return;
     const id = setInterval(() => {
       setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setIsRunning(false);
-          if (playBeep) playBeep(880, 0.15);
-          if (voiceOn && speakText) {
-            speakText(isRestSubMode ? 'Descanso concluído! Pode iniciar a próxima série.' : 'Tempo da etapa concluído! Toque em avançar quando estiver pronto.');
+        const next = prev - 1;
+
+        // Contagem final pontual (3, 2, 1) com PRIORIDADE ABSOLUTA: corta qualquer fala motivacional
+        if (next >= 1 && next <= 3) {
+          if (playBeep) playBeep(800, 0.08);
+          if (voiceOn) {
+            speakSmart(`${next}`, {
+              priority: 'countdown',
+              isCountdownDigit: true,
+              overridePrefs: { enabled: true }
+            });
           }
+        }
+
+        // Incentivo no meio da etapa apenas em janela segura (longe da contagem final)
+        if (!isRestSubMode && next === 30) {
+          const midPhrase = pickCoachPhrase('meio_serie', { nome: userName });
+          setCoachBannerText(midPhrase);
+          if (voiceOn) {
+            speakSmart(midPhrase, { priority: 'normal', overridePrefs: { enabled: true } });
+          }
+        }
+
+        if (next <= 0) {
+          setIsRunning(false);
+          if (playBeep) playBeep(1100, 0.18);
+          const endPhrase = isRestSubMode
+            ? pickCoachPhrase('fim_descanso', { nome: userName })
+            : pickCoachPhrase('incentivo_geral', { nome: userName });
+          announce(endPhrase, { priority: 'critical' });
           return 0;
         }
-        return prev - 1;
+        return next;
       });
     }, 1000);
     return () => clearInterval(id);
-  }, [isOpen, isRunning, voiceOn, isRestSubMode]);
+  }, [isOpen, isRunning, voiceOn, isRestSubMode, userName]);
 
   if (!isOpen || !currentStep) return null;
 
@@ -139,8 +196,9 @@ const GuidedRoutineModal = ({
     if (stepIndex < steps.length - 1) {
       setStepIndex((i) => i + 1);
     } else {
-      if (voiceOn && speakText) {
-        speakText('Parabéns! Você concluiu toda a rotina guiada de hoje.');
+      const donePhrase = pickCoachPhrase('conclusao_treino', { nome: userName });
+      if (voiceOn) {
+        speakSmart(donePhrase, { priority: 'critical', overridePrefs: { enabled: true } });
       }
       onClose();
     }
@@ -150,9 +208,38 @@ const GuidedRoutineModal = ({
     setIsRestSubMode(true);
     setSecondsLeft(sec);
     setIsRunning(true);
-    if (voiceOn && speakText) {
-      speakText(`Descanso de ${sec} segundos iniciado.`);
+    if (sec > 6) {
+      const restPhrase = pickCoachPhrase('descanso', { nome: userName, segundos: sec });
+      announce(restPhrase, { priority: 'high' });
     }
+  };
+
+  const handleStartTimerWithCountdown = () => {
+    if (isRunning) {
+      setIsRunning(false);
+      return;
+    }
+    const startSec = secondsLeft <= 0 ? (currentStep.durationSec || 60) : secondsLeft;
+    setSecondsLeft(startSec);
+    // Se estiver no inicio de uma etapa de treino/aquecimento com voz ligada, faz contagem inicial pontual antes de rodar
+    if (voiceOn && !isRestSubMode && startSec === (currentStep.durationSec || 60)) {
+      const cue = 'Três, dois, um, começou!';
+      setCoachBannerText(cue);
+      speakSmart(cue, {
+        priority: 'countdown',
+        overridePrefs: { enabled: true },
+        onEnd: () => setIsRunning(true)
+      });
+    } else {
+      setIsRunning(true);
+    }
+  };
+
+  const handleToggleVoice = () => {
+    const nextVal = !voiceOn;
+    setVoiceOn(nextVal);
+    saveVoicePrefs({ enabled: nextVal });
+    if (!nextVal) stopSpeaking();
   };
 
   return (
@@ -176,7 +263,7 @@ const GuidedRoutineModal = ({
         onClick={(e) => e.stopPropagation()}
         style={{
           width: '100%',
-          maxWidth: '520px',
+          maxWidth: '540px',
           backgroundColor: 'var(--bg-secondary)',
           border: '1px solid var(--border-color)',
           borderRadius: '20px',
@@ -187,24 +274,45 @@ const GuidedRoutineModal = ({
         }}
       >
         {/* Cabeçalho */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '8px', flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Sparkles size={18} color={phaseColor} />
             <strong style={{ fontSize: '0.95rem', color: 'var(--text-primary)' }}>
               Rotina Guiada • Treino {splitLabel}
             </strong>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <button
               type="button"
-              onClick={() => setVoiceOn((v) => !v)}
+              onClick={() => setShowVoiceSettings((v) => !v)}
               style={{
-                padding: '5px 10px',
+                padding: '5px 9px',
+                borderRadius: '8px',
+                border: `1px solid ${showVoiceSettings ? 'var(--primary)' : 'var(--border-color)'}`,
+                backgroundColor: showVoiceSettings ? 'rgba(139, 92, 246, 0.16)' : 'var(--bg-tertiary)',
+                color: showVoiceSettings ? 'var(--primary)' : 'var(--text-secondary)',
+                fontSize: '0.74rem',
+                fontWeight: '700',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px'
+              }}
+              title="Escolher voz, velocidade e tom da assistente"
+            >
+              <Sliders size={13} />
+              <span>Voz</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleVoice}
+              style={{
+                padding: '5px 9px',
                 borderRadius: '8px',
                 border: `1px solid ${voiceOn ? 'var(--primary)' : 'var(--border-color)'}`,
                 backgroundColor: voiceOn ? 'rgba(139, 92, 246, 0.14)' : 'var(--bg-tertiary)',
                 color: voiceOn ? 'var(--primary)' : 'var(--text-secondary)',
-                fontSize: '0.75rem',
+                fontSize: '0.74rem',
                 fontWeight: '700',
                 cursor: 'pointer',
                 display: 'inline-flex',
@@ -214,7 +322,7 @@ const GuidedRoutineModal = ({
               title="Ligar ou desligar orientação por voz (todos os controles funcionam por toque)"
             >
               {voiceOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
-              <span>{voiceOn ? 'Voz ON' : 'Toque'}</span>
+              <span>{voiceOn ? 'ON' : 'Toque'}</span>
             </button>
             <button
               type="button"
@@ -234,6 +342,17 @@ const GuidedRoutineModal = ({
             </button>
           </div>
         </div>
+
+        {/* Painel expansível de configurações de voz */}
+        {showVoiceSettings && (
+          <div style={{ marginBottom: '12px' }}>
+            <VoiceSettingsPanel
+              userName={userName}
+              compact
+              onPrefsChange={(next) => setVoiceOn(next.enabled)}
+            />
+          </div>
+        )}
 
         {/* Trilha de 3 Fases */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', marginBottom: '10px' }}>
@@ -264,7 +383,7 @@ const GuidedRoutineModal = ({
         </div>
 
         {/* Progresso Geral */}
-        <div style={{ marginBottom: '14px' }}>
+        <div style={{ marginBottom: '12px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '4px' }}>
             <span>Etapa {stepIndex + 1} de {steps.length}</span>
             <strong>{progressPct}%</strong>
@@ -273,6 +392,26 @@ const GuidedRoutineModal = ({
             <div style={{ width: `${progressPct}%`, height: '100%', backgroundColor: phaseColor, transition: 'width 0.3s ease' }} />
           </div>
         </div>
+
+        {/* Balão da fala da Assistente (acessível mesmo no modo silencioso) */}
+        {coachBannerText && (
+          <div style={{
+            padding: '9px 12px',
+            borderRadius: '10px',
+            backgroundColor: 'rgba(139, 92, 246, 0.1)',
+            border: '1px solid rgba(139, 92, 246, 0.28)',
+            marginBottom: '12px',
+            fontSize: '0.79rem',
+            color: 'var(--text-primary)',
+            lineHeight: '1.4',
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: '8px'
+          }}>
+            <Volume2 size={15} color="var(--primary)" style={{ flexShrink: 0, marginTop: '2px' }} />
+            <span>{coachBannerText}</span>
+          </div>
+        )}
 
         {/* Card da Etapa Atual */}
         <div style={{
@@ -308,7 +447,7 @@ const GuidedRoutineModal = ({
             fontSize: '2.8rem',
             fontWeight: '800',
             fontVariantNumeric: 'tabular-nums',
-            color: secondsLeft <= 5 && secondsLeft > 0 ? '#f59e0b' : 'var(--text-primary)',
+            color: secondsLeft <= 3 && secondsLeft > 0 ? '#f59e0b' : 'var(--text-primary)',
             marginBottom: '12px'
           }}>
             {formatSec(secondsLeft)}
@@ -317,10 +456,7 @@ const GuidedRoutineModal = ({
           <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' }}>
             <button
               type="button"
-              onClick={() => {
-                if (!isRunning && secondsLeft <= 0) setSecondsLeft(currentStep.durationSec || 60);
-                setIsRunning((r) => !r);
-              }}
+              onClick={handleStartTimerWithCountdown}
               style={{
                 padding: '9px 18px',
                 borderRadius: '10px',
@@ -335,7 +471,7 @@ const GuidedRoutineModal = ({
                 gap: '6px'
               }}
             >
-              {isRunning ? <><Pause size={15} /> Pausar</> : <><Play size={15} /> {isRunning ? 'Pausar' : 'Iniciar Timer'}</>}
+              {isRunning ? <><Pause size={15} /> Pausar</> : <><Play size={15} /> Iniciar Timer</>}
             </button>
 
             <button
@@ -411,7 +547,13 @@ const GuidedRoutineModal = ({
                   <button
                     key={meta.key}
                     type="button"
-                    onClick={() => onSetExerciseFeedback && onSetExerciseFeedback(liveExercise.id, meta.key)}
+                    onClick={() => {
+                      if (onSetExerciseFeedback) onSetExerciseFeedback(liveExercise.id, meta.key, { silent: true });
+                      if (!isRunning || secondsLeft > 6) {
+                        const ctx = meta.key === 'dificil' ? 'feedback_dificil' : meta.key === 'facil' ? 'feedback_facil' : 'incentivo_geral';
+                        announce(pickCoachPhrase(ctx, { nome: userName, exercicio: liveExercise.name }), { priority: 'high' });
+                      }
+                    }}
                     style={{
                       padding: '8px 6px',
                       borderRadius: '8px',

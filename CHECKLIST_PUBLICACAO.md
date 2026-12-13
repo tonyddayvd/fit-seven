@@ -41,7 +41,7 @@ Guia de 1 página para publicar com segurança em **https://tonyddayvd.github.io
 
 ### Painel Aluno
 - [ ] **Ficha de Treinos & Feedback:** exibe exercícios válidos sem cards vazios/quebrados e permite marcar `Fácil / OK / Difícil` por exercício.
-- [ ] **Rotina Guiada Completa:** botão abre sequência `Aquecimento → Treino → Alongamento` com temporizador, Avançar/Voltar, toque e voz opcional.
+- [ ] **Rotina Guiada & Voz da Assistente:** botão abre sequência `Aquecimento → Treino → Alongamento`; seletor de voz exibe voz automática pt-BR, "Ouvir teste", velocidade/tom salvos no aparelho e contagens inicial/final pontuais sem sobreposição.
 - [ ] **Aba Contador & FAQ:** `Contador` exibe temporizador/cronômetro funcional com presets; `FAQ / Ajuda` exibe dúvidas filtráveis.
 - [ ] **Modal de Vídeo:** carrega o vídeo do exercício **ou** exibe fallback claro com botão para abrir em nova aba (nunca tela preta sem opção).
 - [ ] **Offline PWA:** após um primeiro acesso online, ficha permanece legível sem internet com aviso de modo offline no topo e sincronização ao reconectar.
