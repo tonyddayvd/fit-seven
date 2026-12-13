@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fit-seven-pwa-v14';
+const CACHE_NAME = 'fit-seven-pwa-v15';
 const ASSETS_TO_CACHE = [
   '/fit-seven/',
   '/fit-seven/index.html',
@@ -38,18 +38,21 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Listener de Fetch (Pass-through com fallback de rede/cache)
+// Listener de Fetch (Network-first com fallback de cache offline para app shell e assets)
 self.addEventListener('fetch', (event) => {
-  // Ignora chamadas que nao sejam GET ou de esquemas nao suportados (ex: chrome-extension, supabase auth websockets)
   if (event.request.method !== 'GET' || !event.request.url.startsWith('http')) {
+    return;
+  }
+
+  // Nao intercepta requisicoes de API do Supabase (gerenciadas pela fila offline no AppContext)
+  if (event.request.url.includes('supabase.co')) {
     return;
   }
 
   event.respondWith(
     fetch(event.request)
       .then((networkResponse) => {
-        // Se a resposta for valida, pode opcionalmente clonar para cache
-        if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+        if (networkResponse && networkResponse.status === 200 && (networkResponse.type === 'basic' || networkResponse.type === 'cors')) {
           const responseClone = networkResponse.clone();
           caches.open(CACHE_NAME).then((cache) => {
             cache.put(event.request, responseClone).catch(() => {});
@@ -58,15 +61,14 @@ self.addEventListener('fetch', (event) => {
         return networkResponse;
       })
       .catch(() => {
-        // Fallback para cache quando offline
         return caches.match(event.request).then((cachedResponse) => {
           if (cachedResponse) {
             return cachedResponse;
           }
-          // Se for uma navegacao de pagina, retorna o index.html em cache
           if (event.request.mode === 'navigate') {
-            return caches.match('/fit-seven/index.html');
+            return caches.match('/fit-seven/index.html') || caches.match('/fit-seven/');
           }
+          return new Response('Offline', { status: 503, statusText: 'Offline' });
         });
       })
   );
