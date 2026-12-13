@@ -55,7 +55,8 @@ import {
   LogOut,
   Home,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Download
 } from 'lucide-react';
 import { 
   EXERCISE_CATALOG, 
@@ -65,6 +66,13 @@ import {
 } from '../utils/videoService';
 import { formatCPF, formatPhone, validateCPF } from '../utils/validators';
 import ExerciseVideoManagerModal from '../components/ExerciseVideoManagerModal';
+import FaqSection from '../components/FaqSection';
+import {
+  FEEDBACK_LEVEL_META,
+  formatDateBR,
+  getStudentActivitySummary,
+  exportProfessorReportCsv
+} from '../utils/studentAnalytics';
 
 const InstagramIcon = ({ size = 16, color = "currentColor" }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -192,6 +200,7 @@ const Professor = () => {
   });
   const [isSavingProfProfile, setIsSavingProfProfile] = useState(false);
   const [copiedPixProf, setCopiedPixProf] = useState(false);
+  const [copiedReportText, setCopiedReportText] = useState(false);
 
   // Sincroniza profProfileForm quando user mudar
   useEffect(() => {
@@ -1089,6 +1098,8 @@ const Professor = () => {
               {activeTab === 'financeiro' && 'Gestão Financeira & MRR'}
               {activeTab === 'revisao' && 'Revisão de Treinos por IA'}
               {activeTab === 'perfil' && 'Meu Perfil & Apresentação Profissional'}
+              {activeTab === 'relatorios' && 'Relatórios de Atividade & Feedbacks'}
+              {activeTab === 'faq' && 'Central de Dúvidas (FAQ)'}
             </span>
           </div>
         </div>
@@ -1270,6 +1281,26 @@ const Professor = () => {
               {myStudents.filter(s => workoutsByStudent[s.id]?.status === 'draft_professor').length}
             </span>
           )}
+        </button>
+        <button 
+          onClick={() => navigateToTab('relatorios')}
+          style={{
+            ...styles.tabButton,
+            ...(activeTab === 'relatorios' ? styles.tabButtonActive : {})
+          }}
+        >
+          <TrendingUp size={16} />
+          Relatórios
+        </button>
+        <button 
+          onClick={() => navigateToTab('faq')}
+          style={{
+            ...styles.tabButton,
+            ...(activeTab === 'faq' ? styles.tabButtonActive : {})
+          }}
+        >
+          <HelpCircle size={16} />
+          FAQ / Ajuda
         </button>
       </div>
 
@@ -1513,6 +1544,7 @@ const Professor = () => {
                       <tr style={styles.tableHeaderRow}>
                         <th style={styles.tableCellHeader}>Nome</th>
                         <th style={styles.tableCellHeader}>Contato / E-mail</th>
+                        <th style={styles.tableCellHeader}>Última Atividade</th>
                         <th style={styles.tableCellHeader}>Vínculo (Tenant)</th>
                         <th style={{ ...styles.tableCellHeader, textAlign: 'right' }}>Ações de Gestão / Fichas</th>
                       </tr>
@@ -1520,6 +1552,19 @@ const Professor = () => {
                     <tbody>
                       {myStudents.map(student => {
                         const isDirectStudent = student.tenantId === user.id;
+                        const activity = getStudentActivitySummary(
+                          student,
+                          workoutsByStudent,
+                          workoutSessionsHistory,
+                          pendingEvaluations,
+                          approvedEvaluations
+                        );
+                        const activityBadgeColors =
+                          activity.inactivityLevel === 'ativo'
+                            ? { bg: 'rgba(16, 185, 129, 0.14)', color: '#10b981', border: 'rgba(16, 185, 129, 0.35)' }
+                            : activity.inactivityLevel === 'atencao'
+                              ? { bg: 'rgba(245, 158, 11, 0.14)', color: '#f59e0b', border: 'rgba(245, 158, 11, 0.35)' }
+                              : { bg: 'rgba(239, 68, 68, 0.14)', color: '#ef4444', border: 'rgba(239, 68, 68, 0.35)' };
                         return (
                           <tr key={student.id} style={styles.tableRow}>
                             <td style={styles.tableCell}>
@@ -1542,6 +1587,38 @@ const Professor = () => {
                               <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                                 <span>{student.email}</span>
                                 {student.whatsapp && <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>📱 {student.whatsapp}</span>}
+                              </div>
+                            </td>
+                            <td style={styles.tableCell}>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start' }}>
+                                <span style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '5px',
+                                  padding: '3px 9px',
+                                  borderRadius: '99px',
+                                  fontSize: '0.73rem',
+                                  fontWeight: '700',
+                                  backgroundColor: activityBadgeColors.bg,
+                                  color: activityBadgeColors.color,
+                                  border: `1px solid ${activityBadgeColors.border}`
+                                }}>
+                                  {activity.inactivityLevel === 'inativo' ? '⚠️' : activity.inactivityLevel === 'atencao' ? '⏳' : '✓'}{' '}
+                                  {activity.lastWorkoutDate
+                                    ? `Último treino em ${formatDateBR(activity.lastWorkoutDate)} (${activity.inactivityLabel})`
+                                    : 'Sem treino registrado'}
+                                </span>
+                                {activity.lastEvalDate && (
+                                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                                    📏 Última avaliação: {formatDateBR(activity.lastEvalDate)}
+                                    {activity.lastEvalHasPhotos ? ' • 📸 com fotos' : ''}
+                                  </span>
+                                )}
+                                {activity.feedbackCounts.total > 0 && (
+                                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                                    Feedbacks: 😊{activity.feedbackCounts.facil} • 👌{activity.feedbackCounts.ok} • 🔥{activity.feedbackCounts.dificil}
+                                  </span>
+                                )}
                               </div>
                             </td>
                             <td style={styles.tableCell}>
@@ -1667,6 +1744,55 @@ const Professor = () => {
                     <p style={{ margin: '4px 0 0 0', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
                       {editingStudentProfile.email} {editingStudentProfile.cidade ? `• ${editingStudentProfile.cidade}` : ''}
                     </p>
+                    {(() => {
+                      const crmAct = getStudentActivitySummary(
+                        viewingStudent,
+                        workoutsByStudent,
+                        workoutSessionsHistory,
+                        pendingEvaluations,
+                        approvedEvaluations
+                      );
+                      const isAlert = crmAct.inactivityLevel === 'inativo';
+                      return (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}>
+                          <span style={{
+                            fontSize: '0.73rem',
+                            fontWeight: '700',
+                            padding: '3px 9px',
+                            borderRadius: '99px',
+                            backgroundColor: isAlert ? 'rgba(239, 68, 68, 0.14)' : 'rgba(16, 185, 129, 0.14)',
+                            color: isAlert ? '#ef4444' : '#10b981',
+                            border: `1px solid ${isAlert ? 'rgba(239, 68, 68, 0.35)' : 'rgba(16, 185, 129, 0.35)'}`
+                          }}>
+                            {crmAct.lastWorkoutDate
+                              ? `Último treino em: ${formatDateBR(crmAct.lastWorkoutDate)} (${crmAct.inactivityLabel})`
+                              : '⚠️ Sem treino registrado'}
+                          </span>
+                          {crmAct.lastEvalDate && (
+                            <span style={{
+                              fontSize: '0.73rem',
+                              fontWeight: '600',
+                              padding: '3px 9px',
+                              borderRadius: '99px',
+                              backgroundColor: 'rgba(139, 92, 246, 0.12)',
+                              color: 'var(--primary)'
+                            }}>
+                              📏 Avaliação: {formatDateBR(crmAct.lastEvalDate)}{crmAct.lastEvalHasPhotos ? ' (com fotos)' : ''}
+                            </span>
+                          )}
+                          <span style={{
+                            fontSize: '0.73rem',
+                            fontWeight: '600',
+                            padding: '3px 9px',
+                            borderRadius: '99px',
+                            backgroundColor: 'var(--bg-tertiary)',
+                            color: 'var(--text-secondary)'
+                          }}>
+                            Feedbacks: 😊 {crmAct.feedbackCounts.facil} • 👌 {crmAct.feedbackCounts.ok} • 🔥 {crmAct.feedbackCounts.dificil}
+                          </span>
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {/* Ação Rápida WhatsApp */}
@@ -2093,15 +2219,92 @@ const Professor = () => {
                   </div>
                 )}
 
-                {/* CONTEÚDO 4: TREINOS ATIVOS */}
+                {/* CONTEÚDO 4: TREINOS ATIVOS & FEEDBACKS */}
                 {crmTab === 'treinos' && (
                   <div style={{ maxHeight: '420px', overflowY: 'auto' }}>
                     {(() => {
                       const studentWorkout = workoutsByStudent[viewingStudent.id];
                       const resolved = resolveStudentWorkout(viewingStudent, studentWorkout);
                       const exList = resolved.exercises;
+                      const actSummary = getStudentActivitySummary(
+                        viewingStudent,
+                        workoutsByStudent,
+                        workoutSessionsHistory,
+                        pendingEvaluations,
+                        approvedEvaluations
+                      );
                       return (
                         <div>
+                          {/* Resumo de Feedbacks por Exercício */}
+                          <div style={{
+                            padding: '12px 14px',
+                            borderRadius: '12px',
+                            backgroundColor: 'var(--bg-tertiary)',
+                            border: '1px solid var(--border-color)',
+                            marginBottom: '12px'
+                          }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: actSummary.recentFeedbacks.length > 0 ? '8px' : '0' }}>
+                              <strong style={{ fontSize: '0.84rem', color: 'var(--text-primary)' }}>
+                                💬 Resumo de Feedbacks por Exercício
+                              </strong>
+                              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                                {Object.values(FEEDBACK_LEVEL_META).map((meta) => (
+                                  <span
+                                    key={meta.key}
+                                    style={{
+                                      fontSize: '0.73rem',
+                                      fontWeight: '700',
+                                      padding: '2px 8px',
+                                      borderRadius: '99px',
+                                      backgroundColor: meta.bg,
+                                      color: meta.color,
+                                      border: `1px solid ${meta.border}`
+                                    }}
+                                  >
+                                    {meta.emoji} {meta.label}: {actSummary.feedbackCounts[meta.key]}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                            {actSummary.recentFeedbacks.length === 0 ? (
+                              <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                                Nenhum feedback (Fácil / OK / Difícil) registrado por este aluno ainda.
+                              </span>
+                            ) : (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                                {actSummary.recentFeedbacks.slice(0, 5).map((fb) => {
+                                  const meta = fb.nivel ? FEEDBACK_LEVEL_META[fb.nivel] : null;
+                                  return (
+                                    <div key={fb.id} style={{
+                                      display: 'flex',
+                                      justifyContent: 'space-between',
+                                      alignItems: 'center',
+                                      gap: '8px',
+                                      fontSize: '0.76rem',
+                                      padding: '5px 8px',
+                                      borderRadius: '8px',
+                                      backgroundColor: 'var(--bg-secondary)',
+                                      flexWrap: 'wrap'
+                                    }}>
+                                      <span>
+                                        <strong>{fb.exerciseName}</strong> (Treino {fb.split})
+                                        {fb.obs ? ` — "${fb.obs}"` : ''}
+                                      </span>
+                                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                        {meta && (
+                                          <span style={{ color: meta.color, fontWeight: '800' }}>
+                                            {meta.emoji} {meta.label}
+                                          </span>
+                                        )}
+                                        <span style={{ color: 'var(--text-muted)' }}>{fb.dateLabel}</span>
+                                      </span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                               <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
@@ -2126,27 +2329,50 @@ const Professor = () => {
                             </button>
                           </div>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                            {exList.map((ex, idx) => (
-                              <div key={ex.id || idx} style={styles.crmExerciseItem}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                  <span style={{ fontWeight: 'bold', fontSize: '0.9rem', color: 'var(--text-primary)' }}>
-                                    {ex.name}
-                                  </span>
-                                  <span style={styles.splitTag}>Treino {ex.split || 'A'}</span>
-                                </div>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                                  <span>{ex.category} • {ex.reps} • {ex.load}</span>
-                                  {ex.video_oficial_url && (
-                                    <button 
-                                      onClick={() => setPreviewVideoUrl(ex.video_oficial_url)}
-                                      style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', padding: 0 }}
-                                    >
-                                      <Play size={12} /> Ver Vídeo
-                                    </button>
+                            {exList.map((ex, idx) => {
+                              const fbMeta = ex.feedbackNivel ? FEEDBACK_LEVEL_META[ex.feedbackNivel] : null;
+                              return (
+                                <div key={ex.id || idx} style={styles.crmExerciseItem}>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                    <span style={{ fontWeight: 'bold', fontSize: '0.9rem', color: 'var(--text-primary)' }}>
+                                      {ex.name}
+                                    </span>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                      {fbMeta && (
+                                        <span style={{
+                                          fontSize: '0.7rem',
+                                          fontWeight: '800',
+                                          padding: '2px 7px',
+                                          borderRadius: '99px',
+                                          backgroundColor: fbMeta.bg,
+                                          color: fbMeta.color,
+                                          border: `1px solid ${fbMeta.border}`
+                                        }}>
+                                          {fbMeta.emoji} {fbMeta.label}
+                                        </span>
+                                      )}
+                                      <span style={styles.splitTag}>Treino {ex.split || 'A'}</span>
+                                    </div>
+                                  </div>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
+                                    <span>{ex.category} • {ex.reps} • {ex.load}</span>
+                                    {ex.video_oficial_url && (
+                                      <button 
+                                        onClick={() => setPreviewVideoUrl(ex.video_oficial_url)}
+                                        style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', padding: 0 }}
+                                      >
+                                        <Play size={12} /> Ver Vídeo
+                                      </button>
+                                    )}
+                                  </div>
+                                  {ex.feedbackDificuldade && (
+                                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                                      💬 Obs.: "{ex.feedbackDificuldade}"
+                                    </div>
                                   )}
                                 </div>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         </div>
                       );
@@ -3735,6 +3961,259 @@ const Professor = () => {
             </div>
           )}
         </div>
+      )}
+
+      {/* CONTEÚDO DA ABA DE RELATÓRIOS & EXPORTAÇÃO CSV */}
+      {activeTab === 'relatorios' && (() => {
+        const reportRows = myStudents.map((student) => {
+          const act = getStudentActivitySummary(
+            student,
+            workoutsByStudent,
+            workoutSessionsHistory,
+            pendingEvaluations,
+            approvedEvaluations
+          );
+          const latestFb = act.recentFeedbacks[0] || null;
+          const latestFbLabel = latestFb
+            ? `${latestFb.exerciseName}: ${latestFb.nivel ? FEEDBACK_LEVEL_META[latestFb.nivel]?.label : 'Obs.'}${latestFb.obs ? ` (${latestFb.obs})` : ''}`
+            : 'Nenhum';
+          return {
+            id: student.id,
+            student,
+            name: student.name || 'Sem nome',
+            inactivityLevel: act.inactivityLevel,
+            statusLabel: act.inactivityLevel === 'ativo' ? 'Ativo' : act.inactivityLevel === 'atencao' ? 'Atenção' : 'Sem atividade',
+            inactivityLabel: act.inactivityLabel,
+            lastWorkoutStr: act.lastWorkoutDate ? formatDateBR(act.lastWorkoutDate) : 'Sem registro',
+            daysSinceLastWorkout: act.daysSinceLastWorkout,
+            totalSessions: act.totalSessions,
+            lastEvalStr: act.lastEvalDate ? formatDateBR(act.lastEvalDate) : '—',
+            lastEvalHasPhotos: act.lastEvalHasPhotos,
+            lastEvalWeight: act.lastEvalWeight,
+            weightDelta: act.weightDelta,
+            feedbackCounts: act.feedbackCounts,
+            recentFeedbacks: act.recentFeedbacks,
+            lastFeedbackSummary: latestFbLabel
+          };
+        });
+
+        const totalActiveRecent = reportRows.filter((r) => r.inactivityLevel === 'ativo').length;
+        const totalInactive = reportRows.filter((r) => r.inactivityLevel === 'inativo').length;
+        const totalFacil = reportRows.reduce((acc, r) => acc + r.feedbackCounts.facil, 0);
+        const totalOk = reportRows.reduce((acc, r) => acc + r.feedbackCounts.ok, 0);
+        const totalDificil = reportRows.reduce((acc, r) => acc + r.feedbackCounts.dificil, 0);
+
+        const allRecentFeedbacks = reportRows
+          .flatMap((r) => r.recentFeedbacks.map((fb) => ({ ...fb, studentName: r.name })))
+          .sort((a, b) => (b.dateObj?.getTime() || 0) - (a.dateObj?.getTime() || 0))
+          .slice(0, 12);
+
+        const handleCopyTextReport = () => {
+          const lines = [
+            `RELATÓRIO FIT SEVEN — ${user?.name || 'Professor'} (${new Date().toLocaleDateString('pt-BR')})`,
+            `Alunos totais: ${reportRows.length} | Ativos recentes: ${totalActiveRecent} | Sem atividade (≥7d ou sem registro): ${totalInactive}`,
+            `Feedbacks: Fácil=${totalFacil}, OK=${totalOk}, Difícil=${totalDificil}`,
+            '',
+            ...reportRows.map((r) =>
+              `- ${r.name}: ${r.statusLabel} | Último treino: ${r.lastWorkoutStr} | Última avaliação: ${r.lastEvalStr}${r.lastEvalWeight !== null ? ` (${r.lastEvalWeight}kg)` : ''} | Feedbacks (F/O/D): ${r.feedbackCounts.facil}/${r.feedbackCounts.ok}/${r.feedbackCounts.dificil}`
+            )
+          ];
+          navigator.clipboard?.writeText(lines.join('\n')).then(() => {
+            setCopiedReportText(true);
+            setTimeout(() => setCopiedReportText(false), 2500);
+          });
+        };
+
+        return (
+          <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+            <div style={styles.listCard} className="glass">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
+                <div>
+                  <h3 style={{ ...styles.sectionTitle, margin: 0 }}>📊 Relatórios do Professor</h3>
+                  <p style={{ margin: '4px 0 0 0', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                    Visão consolidada de atividade, faltas, feedbacks por exercício e evolução — exportável em planilha CSV no navegador.
+                  </p>
+                </div>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={() => exportProfessorReportCsv(reportRows, user?.name)}
+                    className="btn-primary"
+                    style={{ ...styles.addBtn, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                  >
+                    <Download size={15} /> Exportar Planilha (CSV)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCopyTextReport}
+                    style={{
+                      ...styles.actionBtn,
+                      padding: '8px 14px',
+                      backgroundColor: 'var(--bg-tertiary)',
+                      color: 'var(--text-primary)',
+                      border: '1px solid var(--border-color)'
+                    }}
+                  >
+                    <Copy size={14} style={{ marginRight: '5px' }} />
+                    {copiedReportText ? '✓ Resumo Copiado!' : 'Copiar Resumo em Texto'}
+                  </button>
+                </div>
+              </div>
+
+              {/* KPIs */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px', marginBottom: '20px' }}>
+                <div style={{ padding: '14px', borderRadius: '12px', backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--border-color)' }}>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Total de Alunos</span>
+                  <div style={{ fontSize: '1.5rem', fontWeight: '800', color: 'var(--text-primary)', marginTop: '4px' }}>{reportRows.length}</div>
+                  <span style={{ fontSize: '0.72rem', color: '#10b981' }}>Ativos recentes (≤3d): {totalActiveRecent}</span>
+                </div>
+                <div style={{ padding: '14px', borderRadius: '12px', backgroundColor: totalInactive > 0 ? 'rgba(239, 68, 68, 0.08)' : 'var(--bg-tertiary)', border: `1px solid ${totalInactive > 0 ? 'rgba(239, 68, 68, 0.35)' : 'var(--border-color)'}` }}>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Sem Atividade / Faltas</span>
+                  <div style={{ fontSize: '1.5rem', fontWeight: '800', color: totalInactive > 0 ? '#ef4444' : '#10b981', marginTop: '4px' }}>{totalInactive}</div>
+                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>≥ 7 dias ou sem treino</span>
+                </div>
+                <div style={{ padding: '14px', borderRadius: '12px', backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--border-color)' }}>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Feedbacks Registrados</span>
+                  <div style={{ fontSize: '1.5rem', fontWeight: '800', color: 'var(--primary)', marginTop: '4px' }}>{totalFacil + totalOk + totalDificil}</div>
+                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>😊 {totalFacil} • 👌 {totalOk} • 🔥 {totalDificil}</span>
+                </div>
+                <div style={{ padding: '14px', borderRadius: '12px', backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--border-color)' }}>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Com Avaliação Física</span>
+                  <div style={{ fontSize: '1.5rem', fontWeight: '800', color: 'var(--secondary)', marginTop: '4px' }}>
+                    {reportRows.filter((r) => r.lastEvalStr !== '—').length}
+                  </div>
+                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>de {reportRows.length} alunos</span>
+                </div>
+              </div>
+
+              {/* Tabela Consolidada */}
+              <div style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                <table style={styles.table}>
+                  <thead>
+                    <tr style={styles.tableHeaderRow}>
+                      <th style={styles.tableCellHeader}>Aluno</th>
+                      <th style={styles.tableCellHeader}>Status</th>
+                      <th style={styles.tableCellHeader}>Último Treino</th>
+                      <th style={styles.tableCellHeader}>Avaliação & Evolução</th>
+                      <th style={styles.tableCellHeader}>Feedbacks (F / OK / D)</th>
+                      <th style={styles.tableCellHeader}>Último Feedback</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {reportRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} style={{ ...styles.tableCell, textAlign: 'center', color: 'var(--text-muted)', padding: '24px' }}>
+                          Nenhum aluno ativo vinculado para gerar relatório.
+                        </td>
+                      </tr>
+                    ) : (
+                      reportRows.map((row) => {
+                        const color = row.inactivityLevel === 'ativo' ? '#10b981' : row.inactivityLevel === 'atencao' ? '#f59e0b' : '#ef4444';
+                        return (
+                          <tr key={row.id} style={styles.tableRow}>
+                            <td style={styles.tableCell}>
+                              <strong>{row.name}</strong>
+                              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{row.totalSessions} sessão(ões) concluída(s)</div>
+                            </td>
+                            <td style={styles.tableCell}>
+                              <span style={{
+                                padding: '3px 9px',
+                                borderRadius: '99px',
+                                fontSize: '0.73rem',
+                                fontWeight: '700',
+                                backgroundColor: `${color}22`,
+                                color
+                              }}>
+                                {row.statusLabel}
+                              </span>
+                            </td>
+                            <td style={styles.tableCell}>
+                              <div>{row.lastWorkoutStr}</div>
+                              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{row.inactivityLabel}</span>
+                            </td>
+                            <td style={styles.tableCell}>
+                              <div>{row.lastEvalStr}{row.lastEvalHasPhotos ? ' 📸' : ''}</div>
+                              {row.lastEvalWeight !== null && (
+                                <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                                  {row.lastEvalWeight} kg
+                                  {row.weightDelta !== null ? ` (${row.weightDelta > 0 ? '+' : ''}${row.weightDelta} kg)` : ''}
+                                </span>
+                              )}
+                            </td>
+                            <td style={styles.tableCell}>
+                              😊 {row.feedbackCounts.facil} &nbsp;|&nbsp; 👌 {row.feedbackCounts.ok} &nbsp;|&nbsp; 🔥 {row.feedbackCounts.dificil}
+                            </td>
+                            <td style={{ ...styles.tableCell, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                              {row.lastFeedbackSummary}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Feed de Feedbacks Recentes */}
+            <div style={styles.listCard} className="glass">
+              <h4 style={{ margin: '0 0 12px 0', fontSize: '1rem', color: 'var(--text-primary)' }}>
+                💬 Feedbacks Recentes dos Alunos
+              </h4>
+              {allRecentFeedbacks.length === 0 ? (
+                <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                  Assim que seus alunos marcarem Fácil, OK ou Difícil nos exercícios, os relatos aparecerão aqui.
+                </p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {allRecentFeedbacks.map((fb) => {
+                    const meta = fb.nivel ? FEEDBACK_LEVEL_META[fb.nivel] : null;
+                    return (
+                      <div key={`${fb.studentName}_${fb.id}`} style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '10px',
+                        flexWrap: 'wrap',
+                        padding: '10px 12px',
+                        borderRadius: '10px',
+                        backgroundColor: 'var(--bg-tertiary)',
+                        border: '1px solid var(--border-color)',
+                        fontSize: '0.82rem'
+                      }}>
+                        <div>
+                          <strong>{fb.studentName}</strong> • {fb.exerciseName} (Treino {fb.split})
+                          {fb.obs && <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '2px' }}>"{fb.obs}"</div>}
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          {meta && (
+                            <span style={{
+                              padding: '2px 9px',
+                              borderRadius: '99px',
+                              fontSize: '0.73rem',
+                              fontWeight: '800',
+                              backgroundColor: meta.bg,
+                              color: meta.color,
+                              border: `1px solid ${meta.border}`
+                            }}>
+                              {meta.emoji} {meta.label}
+                            </span>
+                          )}
+                          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>{fb.dateLabel}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* CONTEÚDO DA ABA DE FAQ / AJUDA INTERNA */}
+      {activeTab === 'faq' && (
+        <FaqSection role="professor" />
       )}
 
       {/* CONTEÚDO DA ABA DE MEU PERFIL & APRESENTAÇÃO */}

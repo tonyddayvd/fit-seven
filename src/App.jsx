@@ -12,7 +12,18 @@ import Planos from './views/Planos';
 import PwaInstallPrompt from './components/PwaInstallPrompt';
 
 function App() {
-  const { user, activeRole, virtualRoute, originalUser, revertToMaster, isLoading } = useApp();
+  const {
+    user,
+    activeRole,
+    virtualRoute,
+    originalUser,
+    revertToMaster,
+    isLoading,
+    isOnline,
+    pendingSyncCount,
+    isSyncingOffline,
+    syncOfflineQueue
+  } = useApp();
 
   if (isLoading) {
     return (
@@ -127,6 +138,47 @@ function App() {
 
   return (
     <div style={styles.layout}>
+      {(!isOnline || pendingSyncCount > 0) && (
+        <div style={{
+          backgroundColor: !isOnline ? '#b45309' : '#0f766e',
+          color: '#ffffff',
+          padding: '8px 16px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '8px',
+          fontSize: '0.82rem',
+          fontWeight: '700',
+          zIndex: 9999998
+        }}>
+          <span>
+            {!isOnline
+              ? `📡 Modo Offline: sua ficha salva em cache continua disponível.${pendingSyncCount > 0 ? ` (${pendingSyncCount} registro(s) aguardando conexão)` : ''}`
+              : isSyncingOffline
+                ? `🔄 Conexão restabelecida! Sincronizando ${pendingSyncCount} registro(s) feitos offline...`
+                : `☁️ ${pendingSyncCount} registro(s) feitos offline prontos para sincronizar.`}
+          </span>
+          {isOnline && pendingSyncCount > 0 && !isSyncingOffline && (
+            <button
+              type="button"
+              onClick={syncOfflineQueue}
+              style={{
+                backgroundColor: '#ffffff',
+                color: '#0f766e',
+                border: 'none',
+                padding: '4px 10px',
+                borderRadius: '6px',
+                fontWeight: '800',
+                fontSize: '0.76rem',
+                cursor: 'pointer'
+              }}
+            >
+              Sincronizar agora
+            </button>
+          )}
+        </div>
+      )}
       {originalUser && (
         <div style={styles.bypassBanner}>
           <span>🕵️ MODO VISUALIZAÇÃO: Você está acessando como <strong>{user?.name}</strong> ({user?.role?.toUpperCase()}).</span>

@@ -35,12 +35,16 @@ Guia de 1 página para publicar com segurança em **https://tonyddayvd.github.io
 - [ ] **Alternador "Modo Aluno (Meu Treino)"** aparece no topo (barra do painel e cabeçalho) e alterna corretamente entre visão Aluno e visão Professor.
 - [ ] **Botão "Ver como Aluno" (olho)** aparece na tabela de alunos e abre a tela do aluno com banner de retorno ao Professor.
 - [ ] **Contador de vagas (`Vagas Utilizadas`):** reflete corretamente a quantidade de alunos ativos sobre o limite do plano (ex.: `1 / 10` com 1 aluno ativo).
+- [ ] **Última Atividade & Feedbacks no CRM:** tabela e cartão do aluno exibem "Último treino em" (com alerta para inativos), última avaliação/fotos e resumo de feedbacks (`Fácil / OK / Difícil`).
+- [ ] **Relatórios & FAQ:** aba `Relatórios` exibe KPIs, tabela consolidada e exportação CSV/texto no navegador; aba `FAQ / Ajuda` responde buscas e acordeão.
 - [ ] **Prescrição:** bloqueia salvar/publicar exercício sem nome válido (ex.: vazio ou `"Outro"`) ou sem séries/repetições.
 
 ### Painel Aluno
-- [ ] **Ficha de Treinos:** exibe exercícios válidos sem cards vazios/quebrados (ex.: sem exercício `"Outro"` vazio).
-- [ ] **Aba Contador:** exibe cronômetro/temporizador funcional com presets rápidos, iniciar, pausar e zerar.
+- [ ] **Ficha de Treinos & Feedback:** exibe exercícios válidos sem cards vazios/quebrados e permite marcar `Fácil / OK / Difícil` por exercício.
+- [ ] **Rotina Guiada Completa:** botão abre sequência `Aquecimento → Treino → Alongamento` com temporizador, Avançar/Voltar, toque e voz opcional.
+- [ ] **Aba Contador & FAQ:** `Contador` exibe temporizador/cronômetro funcional com presets; `FAQ / Ajuda` exibe dúvidas filtráveis.
 - [ ] **Modal de Vídeo:** carrega o vídeo do exercício **ou** exibe fallback claro com botão para abrir em nova aba (nunca tela preta sem opção).
+- [ ] **Offline PWA:** após um primeiro acesso online, ficha permanece legível sem internet com aviso de modo offline no topo e sincronização ao reconectar.
 
 ## 4. Aprovação e Registro
 - [ ] Registrar o hash do commit publicado e quaisquer pendências encontradas.

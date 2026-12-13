@@ -529,6 +529,50 @@ export const AppProvider = ({ children }) => {
   const [bugReports, setBugReports] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
+  // Estado de conectividade PWA Offline + Fila de Sincronização
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+  const [offlineQueue, setOfflineQueue] = useState(() => {
+    try {
+      const raw = localStorage.getItem('fitseven-offline-queue');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  const [isSyncingOffline, setIsSyncingOffline] = useState(false);
+
+  const persistWorkoutsCache = (workoutsObj) => {
+    try {
+      localStorage.setItem('fitseven-workouts', JSON.stringify(workoutsObj));
+    } catch {
+      // Fallback compacto sem HTML pesado caso exceda quota do navegador
+      try {
+        const compact = {};
+        Object.keys(workoutsObj || {}).forEach((uid) => {
+          const w = workoutsObj[uid];
+          compact[uid] = { ...w, vipHtml: '' };
+        });
+        localStorage.setItem('fitseven-workouts', JSON.stringify(compact));
+      } catch {}
+    }
+  };
+
+  const enqueueOfflineAction = (action) => {
+    setOfflineQueue((prev) => {
+      let next;
+      if (action.type === 'workout_upsert') {
+        next = [...prev.filter((item) => !(item.type === 'workout_upsert' && item.userId === action.userId)), action];
+      } else {
+        next = [...prev.filter((item) => item.id !== action.id), action];
+      }
+      try {
+        localStorage.setItem('fitseven-offline-queue', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
   // Vídeo Tutorial de Circunferências (Definido pelo Master para todos os alunos)
   const [tutorialCircunferenciasVideoUrl, setTutorialCircunferenciasVideoUrl] = useState(() => {
     return localStorage.getItem('fitseven-tutorial-circunferencias-video') || '';
@@ -595,8 +639,12 @@ export const AppProvider = ({ children }) => {
   const [bypassRole, setBypassRole] = useState(() => localStorage.getItem('fitseven-bypass-role') || null);
   const [bypassTenantId, setBypassTenantId] = useState(() => localStorage.getItem('fitseven-bypass-tenant') || null);
 
-  // Função para sincronizar dados com o Supabase
+  // Função para sincronizar dados com o Supabase (com suporte seguro a leitura offline)
   const refreshData = async () => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setIsLoading(false);
+      return;
+    }
     try {
       // 1. Carregar Tenants
       const { data: tenantsData, error: tenantsErr } = await supabase.from('tenants').select('*');
@@ -768,9 +816,10 @@ export const AppProvider = ({ children }) => {
           }
         });
 
-        // Garante que todos os alunos conhecidos tenham entrada resolvida em workoutsByStudent
+        // Garante que todos os alunos conhecidos tenham entrada resolvida em workoutsByStudent e salva no cache offline
         setWorkoutsByStudent(prev => {
           const updated = { ...prev, ...treinosMap };
+          persistWorkoutsCache(updated);
           return updated;
         });
       }
@@ -1662,25 +1711,53 @@ export const AppProvider = ({ children }) => {
       ...(formData.workoutCompleted ? { _approvedAt: new Date().toISOString(), _approvedBy: user?.role === 'professor' ? user.name : 'Auto' } : {})
     };
 
-    try {
-      const { error } = await supabase.from('avaliacoes').insert({
-        id: evalId,
-        tenant_id: targetTenantId,
-        user_id: targetUserId,
-        medidas: newEval,
-        fotos_urls: formData.fotos || {}
+    // Se for registro de treino concluído, atualiza imediatamente o histórico local
+    if (formData.workoutCompleted) {
+      setWorkoutSessionsHistory((prev) => {
+        const updated = [newEval, ...prev.filter((s) => s.id !== evalId)];
+        try {
+          localStorage.setItem('fitseven-workout-sessions', JSON.stringify(updated));
+        } catch {}
+        return updated;
       });
+    }
 
-      if (error) {
-        console.warn('Erro ao inserir avaliação no Supabase, salvando local:', error);
+    const offlinePayload = {
+      id: evalId,
+      type: 'evaluation_insert',
+      tenantId: targetTenantId,
+      userId: targetUserId,
+      medidas: newEval,
+      fotosUrls: formData.fotos || {}
+    };
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      enqueueOfflineAction(offlinePayload);
+    } else {
+      try {
+        const { error } = await supabase.from('avaliacoes').insert({
+          id: evalId,
+          tenant_id: targetTenantId,
+          user_id: targetUserId,
+          medidas: newEval,
+          fotos_urls: formData.fotos || {}
+        });
+
+        if (error) {
+          console.warn('Erro ao inserir avaliação no Supabase, enfileirando para sync:', error);
+          enqueueOfflineAction(offlinePayload);
+        }
+      } catch (err) {
+        console.warn('Exceção ao inserir avaliação, enfileirando para sync:', err);
+        enqueueOfflineAction(offlinePayload);
       }
-    } catch (err) {
-      console.warn('Exceção ao inserir avaliação:', err);
     }
 
     localStorage.setItem(`fitseven-last-eval-${targetUserId}`, new Date().toISOString());
     localStorage.setItem(`fitseven-last-eval-data-${targetUserId}`, JSON.stringify(formData));
-    await refreshData();
+    if (typeof navigator === 'undefined' || navigator.onLine) {
+      await refreshData();
+    }
     return newEval;
   };
 
@@ -1960,6 +2037,75 @@ export const AppProvider = ({ children }) => {
     }
   };
 
+  const syncOfflineQueue = async () => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    let queueSnapshot = [];
+    try {
+      const raw = localStorage.getItem('fitseven-offline-queue');
+      queueSnapshot = raw ? JSON.parse(raw) : [];
+    } catch {
+      queueSnapshot = [];
+    }
+    if (!Array.isArray(queueSnapshot) || queueSnapshot.length === 0) return;
+
+    setIsSyncingOffline(true);
+    const remaining = [];
+    for (const item of queueSnapshot) {
+      try {
+        if (item.type === 'workout_upsert') {
+          const { error } = await supabase.from('treinos_html').upsert({
+            id: `t_html_${item.userId}`,
+            tenant_id: item.tenantId || 'master',
+            user_id: item.userId,
+            html_content: JSON.stringify(item.payload)
+          });
+          if (error) remaining.push(item);
+        } else if (item.type === 'evaluation_insert') {
+          const { error } = await supabase.from('avaliacoes').upsert({
+            id: item.id,
+            tenant_id: item.tenantId || 'master',
+            user_id: item.userId,
+            medidas: item.medidas,
+            fotos_urls: item.fotosUrls || {}
+          });
+          if (error) remaining.push(item);
+        }
+      } catch {
+        remaining.push(item);
+      }
+    }
+
+    setOfflineQueue(remaining);
+    try {
+      localStorage.setItem('fitseven-offline-queue', JSON.stringify(remaining));
+    } catch {}
+    setIsSyncingOffline(false);
+
+    if (remaining.length < queueSnapshot.length) {
+      await refreshData();
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleOnline = () => {
+      setIsOnline(true);
+      syncOfflineQueue();
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    if (navigator.onLine && offlineQueue.length > 0) {
+      syncOfflineQueue();
+    }
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
   const updateStudentExercises = async (newExercises, finishedSplitsArray = null) => {
     if (!user) return;
     const currentData = workoutsByStudent[user.id] || resolveStudentWorkout(user, null);
@@ -1967,24 +2113,48 @@ export const AppProvider = ({ children }) => {
       ...currentData,
       exercises: newExercises,
       finishedSplits: (finishedSplitsArray !== null && finishedSplitsArray !== undefined) ? finishedSplitsArray : (currentData.finishedSplits || []),
-      weekId: getCurrentWeekId()
+      weekId: getCurrentWeekId(),
+      updatedAt: new Date().toISOString()
     };
 
-    // Atualiza localmente de forma otimista para evitar lags de renderização
-    setWorkoutsByStudent(prev => ({
-      ...prev,
-      [user.id]: updatedWorkout
-    }));
-
-    const { error } = await supabase.from('treinos_html').upsert({
-      id: `t_html_${user.id}`,
-      tenant_id: user.tenantId,
-      user_id: user.id,
-      html_content: JSON.stringify(updatedWorkout)
+    // Atualiza localmente de forma otimista e persiste cache offline imediatamente
+    setWorkoutsByStudent(prev => {
+      const next = { ...prev, [user.id]: updatedWorkout };
+      persistWorkoutsCache(next);
+      return next;
     });
 
-    if (error) throw error;
-    await refreshData();
+    const offlineItem = {
+      id: `workout_${user.id}`,
+      type: 'workout_upsert',
+      userId: user.id,
+      tenantId: user.tenantId || 'master',
+      payload: updatedWorkout
+    };
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      enqueueOfflineAction(offlineItem);
+      return;
+    }
+
+    try {
+      const { error } = await supabase.from('treinos_html').upsert({
+        id: `t_html_${user.id}`,
+        tenant_id: user.tenantId,
+        user_id: user.id,
+        html_content: JSON.stringify(updatedWorkout)
+      });
+
+      if (error) {
+        enqueueOfflineAction(offlineItem);
+        console.warn('Falha ao salvar treino online, enfileirado para sync offline:', error);
+        return;
+      }
+      await refreshData();
+    } catch (err) {
+      enqueueOfflineAction(offlineItem);
+      console.warn('Sem conexão ao salvar treino, mantido na fila offline:', err);
+    }
   };
 
   const updateWorkoutByProfessor = async (studentId, updatedWorkoutObj) => {
@@ -2139,7 +2309,11 @@ export const AppProvider = ({ children }) => {
       saveTutorialCircunferenciasVideo,
       getDefaultWorkouts,
       getStudentGender,
-      resolveStudentWorkout
+      resolveStudentWorkout,
+      isOnline,
+      pendingSyncCount: offlineQueue.length,
+      isSyncingOffline,
+      syncOfflineQueue
     }}>
       {children}
     </AppContext.Provider>

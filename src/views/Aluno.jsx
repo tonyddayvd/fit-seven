@@ -48,6 +48,9 @@ import {
   ExternalLink
 } from 'lucide-react';
 import MedalComposer from '../components/MedalComposer';
+import FaqSection from '../components/FaqSection';
+import GuidedRoutineModal from '../components/GuidedRoutineModal';
+import { FEEDBACK_LEVEL_META } from '../utils/studentAnalytics';
 import { 
   formatVideoEmbedUrl, 
   getDefaultOfficialVideo, 
@@ -76,7 +79,8 @@ const TABS = [
   { id: 'hidratacao', label: 'Hidratação', icon: Droplet, desc: 'Registro diário de ingestão de água e metas de consumo.' },
   { id: 'dieta', label: 'Dieta', icon: Apple, desc: 'Plano nutricional, macros diários e receitas recomendadas.' },
   { id: 'financeiro', label: 'Financeiro', icon: CreditCard, desc: 'Histórico de mensalidades, faturas pendentes e métodos de pagamento.' },
-  { id: 'feed', label: 'Feed/Avisos', icon: Bell, desc: 'Notícias da academia, comunicados importantes e eventos.' }
+  { id: 'feed', label: 'Feed/Avisos', icon: Bell, desc: 'Notícias da academia, comunicados importantes e eventos.' },
+  { id: 'faq', label: 'FAQ / Ajuda', icon: HelpCircle, desc: 'Dúvidas frequentes sobre acesso, treinos, contador, vídeos e uso offline.' }
 ];
 
 const INITIAL_WORKOUT_EXERCISES = [
@@ -645,7 +649,9 @@ const Aluno = () => {
                   video_personalizado_url: customVideo,
                   video_oficial_url: officialVideo,
                   metaAtingida100: savedEx.metaAtingida100,
-                  feedbackDificuldade: savedEx.feedbackDificuldade
+                  feedbackDificuldade: savedEx.feedbackDificuldade,
+                  feedbackNivel: savedEx.feedbackNivel || null,
+                  feedbackAt: savedEx.feedbackAt || null
                 };
               }
               return {
@@ -893,12 +899,58 @@ const Aluno = () => {
   const [activeTooltip, setActiveTooltip] = useState(null);
   const timerRef = useRef(null);
 
-  // Estados para modais de Reporte de Bug e Confirmação de Repetições
+  // Estados para modais de Reporte de Bug, Confirmação de Repetições e Rotina Guiada
   const [reportModalEx, setReportModalEx] = useState(null); // ex ou null
   const [reportText, setReportText] = useState('');
   const [confirmModalEx, setConfirmModalEx] = useState(null); // { id, currentSetsVal, currentLoadVal } ou null
   const [confirmReached100, setConfirmReached100] = useState(null); // 'yes' | 'no' | null
   const [confirmObs, setConfirmObs] = useState('');
+  const [confirmFeedbackNivel, setConfirmFeedbackNivel] = useState('ok');
+  const [showGuidedRoutine, setShowGuidedRoutine] = useState(false);
+
+  // Salvar feedback rápido por exercício (Fácil / OK / Difícil)
+  const handleSetExerciseFeedback = (exId, nivel) => {
+    const nowIso = new Date().toISOString();
+    const updated = exercises.map((ex) =>
+      ex.id === exId
+        ? {
+            ...ex,
+            feedbackNivel: nivel,
+            feedbackAt: nowIso
+          }
+        : ex
+    );
+    setExercises(updated);
+    updateStudentExercises(updated, finishedSplits).catch((err) => {
+      console.warn('Feedback mantido localmente para sincronização:', err);
+    });
+  };
+
+  // Conclusão rápida de exercício diretamente pela Rotina Guiada
+  const handleQuickCompleteFromRoutine = (ex) => {
+    if (!ex) return;
+    const nowIso = new Date().toISOString();
+    const defaults = getExRepsAndSets(ex);
+    const updated = exercises.map((item) =>
+      item.id === ex.id
+        ? {
+            ...item,
+            status: 'concluido',
+            completedAt: nowIso,
+            realSets: item.realSets !== undefined ? item.realSets : defaults.sets,
+            realLoad: item.realLoad || item.load || 'Peso do Corpo',
+            metaAtingida100: true,
+            feedbackNivel: item.feedbackNivel || 'ok',
+            feedbackAt: item.feedbackAt || nowIso
+          }
+        : item
+    );
+    setExercises(updated);
+    updateStudentExercises(updated, finishedSplits).catch((err) => {
+      console.warn('Conclusão mantida localmente para sincronização:', err);
+    });
+    playBeep(900, 0.1);
+  };
 
   const currentTabInfo = TABS.find(t => t.id === activeTab) || TABS[0];
   const IconComponent = currentTabInfo.icon;
@@ -2608,6 +2660,33 @@ const Aluno = () => {
                       })()}
                     </div>
 
+                    {/* Atalho para Rotina Guiada Completa (Aquecimento -> Treino -> Alongamento) */}
+                    {exercisesForActiveSplit.length > 0 && !isSplitDone(activeSplit) && (
+                      <button
+                        type="button"
+                        onClick={() => setShowGuidedRoutine(true)}
+                        style={{
+                          width: '100%',
+                          marginBottom: '14px',
+                          padding: '12px 16px',
+                          borderRadius: '12px',
+                          border: '1px solid rgba(139, 92, 246, 0.45)',
+                          background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(6, 182, 212, 0.14))',
+                          color: 'var(--text-primary)',
+                          fontWeight: '800',
+                          fontSize: '0.86rem',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '8px'
+                        }}
+                      >
+                        <Play size={16} color="var(--primary)" />
+                        <span>Iniciar Rotina Guiada Completa (Aquecimento → Treino {activeSplit} → Alongamento)</span>
+                      </button>
+                    )}
+
                     <div style={styles.exercisesGrid}>
                       {exercisesForActiveSplit.map((ex) => {
                         const defaultRepsSets = getExRepsAndSets(ex);
@@ -2750,6 +2829,50 @@ const Aluno = () => {
                               </div>
                             )}
 
+                            {/* Feedback Rápido por Exercício (Fácil / OK / Difícil) */}
+                            <div style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: '8px',
+                              flexWrap: 'wrap',
+                              padding: '8px 10px',
+                              marginBottom: '10px',
+                              borderRadius: '10px',
+                              backgroundColor: 'var(--bg-tertiary)',
+                              border: '1px solid var(--border-color)'
+                            }}>
+                              <span style={{ fontSize: '0.73rem', fontWeight: '700', color: 'var(--text-secondary)' }}>
+                                Esforço sentido:
+                              </span>
+                              <div style={{ display: 'flex', gap: '6px' }}>
+                                {Object.values(FEEDBACK_LEVEL_META).map((meta) => {
+                                  const isSelected = ex.feedbackNivel === meta.key;
+                                  return (
+                                    <button
+                                      key={meta.key}
+                                      type="button"
+                                      onClick={() => handleSetExerciseFeedback(ex.id, meta.key)}
+                                      style={{
+                                        padding: '4px 10px',
+                                        borderRadius: '8px',
+                                        border: `1px solid ${isSelected ? meta.color : 'var(--border-color)'}`,
+                                        backgroundColor: isSelected ? meta.bg : 'var(--bg-secondary)',
+                                        color: isSelected ? meta.color : 'var(--text-secondary)',
+                                        fontWeight: isSelected ? '800' : '600',
+                                        fontSize: '0.74rem',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.15s'
+                                      }}
+                                      title={`Marcar exercício como ${meta.label}`}
+                                    >
+                                      {meta.emoji} {meta.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
                             <div style={styles.exActions}>
                               {ex.status === 'pendente' ? (
                                 <>
@@ -2787,7 +2910,8 @@ const Aluno = () => {
                                       currentLoadVal: finalLoadFormatted
                                     });
                                     setConfirmReached100(null);
-                                    setConfirmObs('');
+                                    setConfirmObs(ex.feedbackDificuldade || '');
+                                    setConfirmFeedbackNivel(ex.feedbackNivel || 'ok');
                                   }} style={styles.btnDone}>
                                     <Check size={16} /> Concluído
                                   </button>
@@ -4579,8 +4703,13 @@ const Aluno = () => {
               );
             })()}
 
+            {/* 6. ABA FAQ / AJUDA INTERNA */}
+            {activeTab === 'faq' && (
+              <FaqSection role="aluno" />
+            )}
+
             {/* Outras Abas */}
-            {activeTab !== 'treinos' && activeTab !== 'medidas' && activeTab !== 'evolucao' && activeTab !== 'financeiro' && activeTab !== 'contador' && (
+            {activeTab !== 'treinos' && activeTab !== 'medidas' && activeTab !== 'evolucao' && activeTab !== 'financeiro' && activeTab !== 'contador' && activeTab !== 'faq' && (
               <div style={styles.emptyState}>
                 <div style={styles.pulseRing}>
                   <IconComponent size={40} style={{ color: 'var(--primary)' }} />
@@ -5093,6 +5222,36 @@ const Aluno = () => {
               </button>
             </div>
 
+            <div style={{ marginBottom: '14px' }}>
+              <label style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '6px', fontWeight: '700' }}>
+                Percepção de Esforço neste Exercício:
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                {Object.values(FEEDBACK_LEVEL_META).map((meta) => {
+                  const selected = confirmFeedbackNivel === meta.key;
+                  return (
+                    <button
+                      key={meta.key}
+                      type="button"
+                      onClick={() => setConfirmFeedbackNivel(meta.key)}
+                      style={{
+                        padding: '9px 8px',
+                        borderRadius: 'var(--radius-sm)',
+                        border: `1px solid ${selected ? meta.color : 'var(--border-color)'}`,
+                        backgroundColor: selected ? meta.bg : 'transparent',
+                        color: selected ? meta.color : 'var(--text-primary)',
+                        fontWeight: '700',
+                        fontSize: '0.82rem',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {meta.emoji} {meta.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div style={{ marginBottom: '20px' }}>
               <label style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '6px' }}>
                 Relato de Dificuldade / Observações (Opcional):
@@ -5116,15 +5275,18 @@ const Aluno = () => {
                     alert('Por favor, selecione uma das opções de desempenho.');
                     return;
                   }
-                  // Salva os dados estendidos de execução no exercício
+                  const nowIso = new Date().toISOString();
+                  // Salva os dados estendidos de execução e feedback no exercício
                   const updated = exercises.map(ex => 
                     ex.id === confirmModalEx.id ? { 
                       ...ex, 
                       status: 'concluido', 
-                      completedAt: new Date().toISOString(),
+                      completedAt: nowIso,
                       realSets: confirmModalEx.currentSetsVal, 
                       realLoad: confirmModalEx.currentLoadVal,
                       metaAtingida100: confirmReached100,
+                      feedbackNivel: confirmFeedbackNivel || 'ok',
+                      feedbackAt: nowIso,
                       feedbackDificuldade: confirmObs.trim()
                     } : ex
                   );
@@ -5143,6 +5305,18 @@ const Aluno = () => {
           </div>
         </div>
       )}
+
+      {/* Modal de Rotina Guiada Completa (Aquecimento -> Treino -> Alongamento) */}
+      <GuidedRoutineModal
+        isOpen={showGuidedRoutine}
+        onClose={() => setShowGuidedRoutine(false)}
+        splitLabel={activeSplit}
+        exercises={exercisesForActiveSplit}
+        speakText={speakText}
+        playBeep={playBeep}
+        onSetExerciseFeedback={handleSetExerciseFeedback}
+        onQuickCompleteExercise={handleQuickCompleteFromRoutine}
+      />
 
       {/* MODAL DE APRESENTAÇÃO DO PROFESSOR (VISÃO DO ALUNO) */}
       {showProfessorModal && myProfessor && (

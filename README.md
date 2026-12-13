@@ -71,8 +71,8 @@ O roteamento por perfil está em `src/App.jsx`:
 
 1. **`master` (`src/views/Master.jsx`)**: gestão global de academias, professores, alunos, transferências de vínculo, vídeo tutorial de medidas, Simulador Multi-Tenant (`BypassConsole`) e acesso em modo visualização (`Acessar como...`).
 2. **`estabelecimento` (`src/views/Estabelecimento.jsx`)**: painel da academia para acompanhamento de professores, alunos e indicadores do tenant.
-3. **`professor` (`src/views/Professor.jsx`)**: gestão de alunos e vagas, convites, anamnese/avaliação, Studio de Prescrição, Revisão IA, modo **"Ver como Aluno"** na tabela e alternador **"Modo Aluno (Meu Treino)"** no topo.
-4. **`aluno` (`src/views/Aluno.jsx`)**: ficha de treinos por split, assistente de série (voz + cadência), aba **Contador** (descanso regressivo, cronômetro livre e contador de séries), modal de vídeos com fallback para nova aba, medidas, evolução e financeiro.
+3. **`professor` (`src/views/Professor.jsx`)**: gestão de alunos e vagas, coluna e dossiê de **Última Atividade**, resumo de feedbacks por exercício (`Fácil/OK/Difícil`), convites, anamnese/avaliação, Studio de Prescrição, Revisão IA, aba **Relatórios** com exportação CSV/texto no navegador, aba **FAQ / Ajuda**, modo **"Ver como Aluno"** na tabela e alternador **"Modo Aluno (Meu Treino)"** no topo.
+4. **`aluno` (`src/views/Aluno.jsx`)**: ficha de treinos por split com feedback por exercício (`Fácil/OK/Difícil`), **Rotina Guiada Completa** (`Aquecimento → Treino → Alongamento`), assistente de série (voz + cadência), aba **Contador** (descanso regressivo, cronômetro livre e contador de séries), modal de vídeos com fallback para nova aba, aba **FAQ / Ajuda**, modo **Offline PWA** com cache local e fila de sincronização, medidas, evolução e financeiro.
 
 ---
 
